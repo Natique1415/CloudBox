@@ -9,8 +9,14 @@ from app.services.s3 import (
     s3_client,
     S3_BUCKET_NAME,
 )
+from app.services.dynamodb import create_file_metadata
 
 from botocore.exceptions import ClientError
+
+from datetime import datetime, timezone
+
+from uuid import uuid4
+
 
 app = FastAPI(
     title="CloudBox API", description="A cloud storage application", version="1.0.0"
@@ -23,21 +29,51 @@ def root():
 
 
 @app.post("/files/upload")
-async def upload_file_endpoint(file: UploadFile = File(...)):
+def upload_endpoint(file: UploadFile = File(...)):
     if not file.filename:
         raise HTTPException(status_code=400, detail="Filename is required")
 
+    # Generate a unique ID for the file
+    file_id = str(uuid4())
+
+    # Use UUID as the S3 object key
+    s3_key = file_id
+    file_size = file.file.seek(0, 2)
+    file.file.seek(0)
+
+    # Prepare metadata
+    metadata = {
+        "file_id": file_id,
+        "filename": file.filename,
+        "s3_key": s3_key,
+        "size": file_size,
+        "content_type": file.content_type or "application/octet-stream",
+        "uploaded_at": datetime.now(timezone.utc).isoformat(),
+        "owner_id": "local-user",
+    }
+
     try:
-        upload_file(file.file, file.filename)
+        # Upload actual file to S3
+        upload_file(file.file, s3_key)
 
-        return {
-            "message": "File uploaded successfully",
-            "filename": file.filename,
-            "content_type": file.content_type,
-        }
+        try:
+            # Save metadata in DynamoDB
+            create_file_metadata(metadata)
 
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"File upload failed: {str(e)}")
+        except Exception:
+            # Roll back S3 upload if metadata creation fails
+            delete_file(s3_key)
+            raise
+
+    except Exception as error:
+        raise HTTPException(status_code=500, detail="File upload failed") from error
+
+    return {
+        "message": "File uploaded successfully",
+        "file_id": file_id,
+        "filename": file.filename,
+        "content_type": metadata["content_type"],
+    }
 
 
 @app.get("/files")
