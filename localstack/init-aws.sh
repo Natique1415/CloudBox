@@ -1,6 +1,7 @@
 #!/bin/bash
 set -e
 
+# Initialize S3 bucket
 BUCKET="${S3_BUCKET_NAME:?S3_BUCKET_NAME is not set}"
 
 echo "Checking S3 bucket: $BUCKET"
@@ -13,3 +14,28 @@ else
 fi
 
 echo "S3 initialization completed."
+
+# Initialize DynamoDB table
+TABLE="${DYNAMODB_TABLE_NAME:?DYNAMODB_TABLE_NAME is not set}"
+
+echo "Checking DynamoDB table: $TABLE"
+
+if ! awslocal dynamodb describe-table --table-name "$TABLE" >/dev/null 2>&1; then
+    echo "Creating DynamoDB table: $TABLE"
+
+    awslocal dynamodb create-table \
+        --table-name "$TABLE" \
+        --attribute-definitions \
+            AttributeName=file_id,AttributeType=S \
+            AttributeName=owner_id,AttributeType=S \
+            AttributeName=uploaded_at,AttributeType=S \
+        --key-schema \
+            AttributeName=file_id,KeyType=HASH \
+        --global-secondary-indexes \
+            '[{"IndexName":"owner_id-index","KeySchema":[{"AttributeName":"owner_id","KeyType":"HASH"},{"AttributeName":"uploaded_at","KeyType":"RANGE"}],"Projection":{"ProjectionType":"ALL"}}]' \
+        --billing-mode PAY_PER_REQUEST
+else
+    echo "DynamoDB table already exists."
+fi
+
+echo "DynamoDB initialization completed."
