@@ -1,5 +1,16 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
-from app.services.s3 import upload_file, list_files, get_file_metadata
+from fastapi.responses import StreamingResponse
+
+from app.services.s3 import (
+    upload_file,
+    list_files,
+    get_file_metadata,
+    generate_presigned_url,
+    delete_file,
+    s3_client,
+    S3_BUCKET_NAME,
+)
+
 from botocore.exceptions import ClientError
 
 app = FastAPI(
@@ -73,6 +84,49 @@ def get_file(filename: str):
             raise HTTPException(status_code=404, detail="File not found")
 
         raise HTTPException(status_code=500, detail="Failed to retrieve file metadata")
+
+    except Exception:
+        raise HTTPException(status_code=500, detail="An unexpected error occurred")
+
+
+@app.get("/files/{filename}/download")
+def download_file_endpoint(filename: str):
+    try:
+        response = s3_client.get_object(Bucket=S3_BUCKET_NAME, Key=filename)
+
+        return StreamingResponse(
+            response["Body"],
+            media_type=response.get("ContentType", "application/octet-stream"),
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+
+    except ClientError as e:
+        error_code = e.response["Error"]["Code"]
+
+        if error_code in ("404", "NoSuchKey", "NotFound"):
+            raise HTTPException(status_code=404, detail="File not found")
+
+        raise HTTPException(status_code=500, detail="Failed to download file")
+
+
+@app.delete("/files/{filename}")
+def delete_file_endpoint(filename: str):
+    try:
+        # Verify that the file exists
+        get_file_metadata(filename)
+
+        # Delete the file from S3
+        delete_file(filename)
+
+        return {"message": "File deleted successfully", "filename": filename}
+
+    except ClientError as e:
+        error_code = e.response["Error"]["Code"]
+
+        if error_code in ("404", "NoSuchKey", "NotFound"):
+            raise HTTPException(status_code=404, detail="File not found")
+
+        raise HTTPException(status_code=500, detail="Failed to delete file")
 
     except Exception:
         raise HTTPException(status_code=500, detail="An unexpected error occurred")
