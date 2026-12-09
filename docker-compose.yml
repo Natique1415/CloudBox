@@ -6,7 +6,9 @@ services:
       - "127.0.0.1:4566:4566"
     environment:
       LOCALSTACK_AUTH_TOKEN: ${LOCALSTACK_AUTH_TOKEN}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME}
       DEBUG: "0"
       PERSISTENCE: "1"
     volumes:
       - "./localstack-data:/var/lib/localstack"
+      - "./localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh"
