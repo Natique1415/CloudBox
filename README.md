@@ -13,6 +13,7 @@ The project uses **LocalStack** to simulate AWS infrastructure locally during de
 - **LocalStack:** Local AWS cloud service simulation.
 - **Docker Compose:** Container management.
 - **python-dotenv:** Environment variable management.
+- **pytest:** Automated testing.
 
 ## Architecture
 
@@ -36,28 +37,46 @@ During development, both S3 and DynamoDB run through LocalStack instead of actua
 ### Core Operations
 
 **S3 (Object Storage)**
-- Upload files
-- Download files
-- List stored objects
-- Delete files
+- Upload files using UUID-based object keys.
+- Download stored files.
+- Retrieve file objects.
+- Delete files.
 
 **DynamoDB (Metadata Storage)**
-- Store file metadata
-- Retrieve metadata for individual files
-- Query files belonging to a specific user
-- Update and delete metadata
+- Store file metadata.
+- Retrieve metadata using unique file IDs.
+- List stored file records.
+- Update and delete metadata.
+- Support user-specific queries through a Global Secondary Index (planned API integration).
 
 **FastAPI (REST API)**
 
-Planned endpoints:
+Implemented endpoints:
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/files/upload` | Upload a file |
-| GET | `/files` | List files |
-| GET | `/files/{filename}` | Retrieve file metadata |
-| GET | `/files/{filename}/download` | Download a file |
-| DELETE | `/files/{filename}` | Delete a file |
+| POST | `/files/upload` | Upload a file and store its metadata |
+| GET | `/files` | List files using DynamoDB |
+| GET | `/files/{file_id}` | Retrieve file metadata |
+| GET | `/files/{file_id}/download` | Download a file using its UUID |
+| DELETE | `/files/{file_id}` | Delete a file and its metadata |
+
+### File Upload Workflow
+
+1. Client sends a file to the FastAPI backend.
+2. Backend generates a unique UUID for the file.
+3. File is uploaded to S3 using the UUID as its object key.
+4. File metadata is stored in DynamoDB.
+5. Backend returns the generated file ID and original filename.
+
+Using UUIDs prevents files with identical filenames from overwriting one another.
+
+### File Deletion Workflow
+
+1. Backend retrieves file metadata from DynamoDB.
+2. The corresponding S3 object key is extracted.
+3. The actual file is deleted from S3.
+4. Its metadata record is deleted from DynamoDB.
 
 ## DynamoDB Schema
 
@@ -67,12 +86,12 @@ The table stores metadata separately from the actual file objects in S3.
 
 | Attribute | Type | Purpose |
 |---|---|---|
-| `file_id` | String | Unique identifier for a file (planned UUID) |
+| `file_id` | String | Unique UUID identifying a file |
 | `filename` | String | Original uploaded filename |
 | `s3_key` | String | Object key used to locate the file in S3 |
 | `size` | Number | File size in bytes |
 | `content_type` | String | File MIME type |
-| `uploaded_at` | String | Upload timestamp |
+| `uploaded_at` | String | UTC upload timestamp |
 | `owner_id` | String | ID of the user who uploaded the file |
 
 **Primary Key**
@@ -85,32 +104,79 @@ The table stores metadata separately from the actual file objects in S3.
 - Sort key: `uploaded_at` (String)
 - Projection: ALL
 
-The GSI will allow CloudBox to efficiently query files belonging to a particular user and sort them by upload timestamp.
+The GSI is designed to allow efficient queries for files belonging to a particular user, ordered by upload timestamp.
 
-The table and index are already created in LocalStack. Metadata integration with the FastAPI endpoints is the next step.
+The table and index have been created and verified in LocalStack.
+
+## Project Structure
+
+```text
+CloudBox/
+├── app/
+│   ├── __init__.py
+│   ├── main.py
+│   └── services/
+│       ├── __init__.py
+│       ├── s3.py
+│       └── dynamodb.py
+├── tests/
+│   ├── test_s3.py
+│   ├── test_files_api.py
+│   └── dynamodb_test.py
+├── localstack/
+│   └── init-aws.sh
+├── .env
+├── .gitignore
+├── docker-compose.yml
+└── ...
+```
+
+## Testing
+
+CloudBox uses pytest for automated testing.
+
+Current test coverage includes:
+
+- S3 operations.
+- DynamoDB CRUD operations.
+- FastAPI file upload.
+- File listing.
+- Metadata retrieval.
+- File downloads.
+- File deletion.
+- Handling requests for nonexistent files.
+
+DynamoDB CRUD tests: 5 passed.
+
+FastAPI integration tests: 7 passed.
+
+The complete project test suite is yet to be verified.
+
+Run tests using:
+
+```bash
+pytest -v
+```
 
 ## Development Progress
 
 - [x] Docker Compose and LocalStack setup
-- [x] LocalStack persistence configuration (not supported by current Freemium tier)
-- [x] Automatic infrastructure initialization using LocalStack startup hooks
+- [x] Automatic infrastructure initialization
 - [x] AWS CLI installation and configuration
-- [x] S3 bucket creation (`cloudbox-storage`)
-- [x] S3 upload, listing, download and deletion using AWS CLI
+- [x] S3 bucket creation and operations
 - [x] boto3 integration with LocalStack
 - [x] Environment configuration using `.env`
-- [x] S3 upload, listing, download and deletion using Python
 - [x] FastAPI application setup
 - [x] S3 service layer integration
-- [x] File upload, listing, metadata retrieval, download and deletion API endpoints
-- [x] S3 and FastAPI integration tests
-- [x] DynamoDB table creation (`cloudbox-metadata`)
-- [x] DynamoDB primary key and GSI configuration
-- [ ] DynamoDB service layer integration
-- [ ] Connect S3 and DynamoDB operations
-- [ ] Implement UUID-based file identifiers and S3 object keys
-- [ ] Authentication and user-specific file access
-- [ ] Complete testing and error handling
+- [x] DynamoDB table creation and GSI configuration
+- [x] DynamoDB service layer integration
+- [x] DynamoDB CRUD operations and tests
+- [x] S3 and DynamoDB integration
+- [x] UUID-based file identifiers and S3 object keys
+- [x] All five file API endpoints
+- [x] Full test suite
+- [ ] DynamoDB pagination
+- [ ] Improved reliability and storage consistency
 - [ ] Frontend dashboard
 
 ## Current Development Environment

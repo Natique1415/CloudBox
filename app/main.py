@@ -11,6 +11,7 @@ from app.services.dynamodb import (
     create_file_metadata,
     list_file_metadata,
     get_file_metadata,
+    delete_file_metadata,
 )
 
 from botocore.exceptions import ClientError
@@ -143,24 +144,29 @@ def download_file_endpoint(file_id: str):
         ) from error
 
 
-@app.delete("/files/{filename}")
-def delete_file_endpoint(filename: str):
+@app.delete("/files/{file_id}")
+def delete_file_endpoint(file_id: str):
+    # Retrieve metadata from DynamoDB
+    metadata = get_file_metadata(file_id)
+
+    if metadata is None:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    # Resolve the S3 object key
+    s3_key = metadata["s3_key"]
+
     try:
-        # Verify that the file exists
-        get_file_metadata(filename)
+        # Delete actual file from S3
+        delete_file(s3_key)
 
-        # Delete the file from S3
-        delete_file(filename)
+        # Delete corresponding metadata from DynamoDB
+        delete_file_metadata(file_id)
 
-        return {"message": "File deleted successfully", "filename": filename}
+    except Exception as error:
+        raise HTTPException(status_code=500, detail="Failed to delete file") from error
 
-    except ClientError as e:
-        error_code = e.response["Error"]["Code"]
-
-        if error_code in ("404", "NoSuchKey", "NotFound"):
-            raise HTTPException(status_code=404, detail="File not found")
-
-        raise HTTPException(status_code=500, detail="Failed to delete file")
-
-    except Exception:
-        raise HTTPException(status_code=500, detail="An unexpected error occurred")
+    return {
+        "message": "File deleted successfully",
+        "file_id": file_id,
+        "filename": metadata["filename"],
+    }

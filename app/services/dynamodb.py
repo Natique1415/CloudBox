@@ -58,5 +58,4 @@ def update_file_metadata(file_id: str, updates: dict[str, Any]) -> None:
 
 
 def delete_file_metadata(file_id: str) -> None:
-    """Delete file metadata from DynamoDB."""
     table.delete_item(Key={"file_id": file_id})
