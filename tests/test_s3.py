@@ -10,7 +10,6 @@ from app.services.s3 import (
     download_file,
     delete_file,
     get_file_metadata,
-    generate_presigned_url,
 )
 
 
@@ -73,19 +72,6 @@ def test_get_file_metadata(
     assert metadata["ContentLength"] == len(file_content)
     assert "LastModified" in metadata
     assert "ContentType" in metadata
-
-
-def test_generate_presigned_url(
-    test_object: str,
-    file_content: bytes,
-) -> None:
-    upload_file(BytesIO(file_content), test_object)
-
-    url = generate_presigned_url(test_object)
-
-    assert isinstance(url, str)
-    assert url.startswith("http")
-    assert test_object in url
 
 
 def test_delete_file(test_object: str, file_content: bytes) -> None:

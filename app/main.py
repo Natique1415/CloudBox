@@ -5,7 +5,6 @@ from app.services.s3 import (
     upload_file,
     list_files,
     get_file_metadata,
-    generate_presigned_url,
     delete_file,
     s3_client,
     S3_BUCKET_NAME,

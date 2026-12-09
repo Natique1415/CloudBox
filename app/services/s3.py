@@ -45,11 +45,3 @@ def delete_file(object_name: str):
 
 def get_file_metadata(object_name: str) -> dict[str, Any]:
     return s3_client.head_object(Bucket=S3_BUCKET_NAME, Key=object_name)
-
-
-def generate_presigned_url(object_name: str, expiration: int = 3600) -> str:
-    return s3_client.generate_presigned_url(
-        "get_object",
-        Params={"Bucket": S3_BUCKET_NAME, "Key": object_name},
-        ExpiresIn=expiration,
-    )
