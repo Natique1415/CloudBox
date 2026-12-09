@@ -1,0 +1,62 @@
+import os
+from pathlib import Path
+from typing import Any
+
+import boto3
+from dotenv import load_dotenv
+
+
+# Load environment variables from project root
+env_path = Path(__file__).resolve().parents[2] / ".env"
+load_dotenv(env_path)
+
+
+DYNAMODB_TABLE_NAME = os.getenv("DYNAMODB_TABLE_NAME")
+
+dynamodb: Any = boto3.resource(
+    "dynamodb",
+    endpoint_url=os.getenv("LOCALSTACK_ENDPOINT_URL"),
+    aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
+    aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
+    region_name=os.getenv("AWS_DEFAULT_REGION"),
+)
+
+table = dynamodb.Table(DYNAMODB_TABLE_NAME)
+
+
+def create_file_metadata(metadata: dict[str, Any]) -> None:
+    """Store file metadata in DynamoDB."""
+    table.put_item(Item=metadata)
+
+
+def get_file_metadata(file_id: str) -> dict[str, Any] | None:
+    """Retrieve metadata for a specific file."""
+    response = table.get_item(Key={"file_id": file_id})
+    return response.get("Item")
+
+
+def list_file_metadata() -> list[dict[str, Any]]:
+    """Retrieve all file metadata."""
+    response = table.scan()
+    return response.get("Items", [])
+
+
+def update_file_metadata(file_id: str, updates: dict[str, Any]) -> None:
+    """Update existing file metadata."""
+    update_expression = "SET " + ", ".join(f"#{key} = :{key}" for key in updates)
+
+    expression_attribute_names = {f"#{key}": key for key in updates}
+
+    expression_attribute_values = {f":{key}": value for key, value in updates.items()}
+
+    table.update_item(
+        Key={"file_id": file_id},
+        UpdateExpression=update_expression,
+        ExpressionAttributeNames=expression_attribute_names,
+        ExpressionAttributeValues=expression_attribute_values,
+    )
+
+
+def delete_file_metadata(file_id: str) -> None:
+    """Delete file metadata from DynamoDB."""
+    table.delete_item(Key={"file_id": file_id})
