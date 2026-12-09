@@ -3,13 +3,12 @@ from fastapi.responses import StreamingResponse
 
 from app.services.s3 import (
     upload_file,
-    list_files,
     get_file_metadata,
     delete_file,
     s3_client,
     S3_BUCKET_NAME,
 )
-from app.services.dynamodb import create_file_metadata
+from app.services.dynamodb import create_file_metadata, list_file_metadata
 
 from botocore.exceptions import ClientError
 
@@ -77,26 +76,19 @@ def upload_endpoint(file: UploadFile = File(...)):
 
 
 @app.get("/files")
-def get_files():
+def list_files_endpoint():
     try:
-        files = list_files()
+        files = list_file_metadata()
 
         return {
             "count": len(files),
-            "files": [
-                {
-                    "filename": file["Key"],
-                    "size": file["Size"],
-                    "last_modified": file["LastModified"],
-                }
-                for file in files
-            ],
+            "files": files,
         }
 
-    except Exception as e:
+    except Exception as error:
         raise HTTPException(
-            status_code=500, detail=f"Failed to retrieve files: {str(e)}"
-        )
+            status_code=500, detail="Failed to retrieve files"
+        ) from error
 
 
 @app.get("/files/{filename}")
