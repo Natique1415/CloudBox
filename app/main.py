@@ -1,5 +1,6 @@
 from fastapi import FastAPI, UploadFile, File, HTTPException
-from app.services.s3 import upload_file, list_files
+from app.services.s3 import upload_file, list_files, get_file_metadata
+from botocore.exceptions import ClientError
 
 app = FastAPI(
     title="CloudBox API", description="A cloud storage application", version="1.0.0"
@@ -50,3 +51,28 @@ def get_files():
         raise HTTPException(
             status_code=500, detail=f"Failed to retrieve files: {str(e)}"
         )
+
+
+@app.get("/files/{filename}")
+def get_file(filename: str):
+    try:
+        metadata = get_file_metadata(filename)
+
+        return {
+            "filename": filename,
+            "size": metadata["ContentLength"],
+            "content_type": metadata.get("ContentType"),
+            "last_modified": metadata["LastModified"],
+            "etag": metadata["ETag"],
+        }
+
+    except ClientError as e:
+        error_code = e.response["Error"]["Code"]
+
+        if error_code in ("404", "NoSuchKey", "NotFound"):
+            raise HTTPException(status_code=404, detail="File not found")
+
+        raise HTTPException(status_code=500, detail="Failed to retrieve file metadata")
+
+    except Exception:
+        raise HTTPException(status_code=500, detail="An unexpected error occurred")
