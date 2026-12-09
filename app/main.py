@@ -113,24 +113,34 @@ def get_file_endpoint(file_id: str):
         ) from error
 
 
-@app.get("/files/{filename}/download")
-def download_file_endpoint(filename: str):
+@app.get("/files/{file_id}/download")
+def download_file_endpoint(file_id: str):
+    # Retrieve metadata from DynamoDB
+    metadata = get_file_metadata(file_id)
+
+    if metadata is None:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    # Resolve the UUID-based S3 object key
+    s3_key = metadata["s3_key"]
+
     try:
-        response = s3_client.get_object(Bucket=S3_BUCKET_NAME, Key=filename)
+        response = s3_client.get_object(Bucket=S3_BUCKET_NAME, Key=s3_key)
 
         return StreamingResponse(
             response["Body"],
-            media_type=response.get("ContentType", "application/octet-stream"),
-            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+            media_type=metadata.get("content_type", "application/octet-stream"),
+            headers={
+                "Content-Disposition": (
+                    f'attachment; filename="{metadata["filename"]}"'
+                )
+            },
         )
 
-    except ClientError as e:
-        error_code = e.response["Error"]["Code"]
-
-        if error_code in ("404", "NoSuchKey", "NotFound"):
-            raise HTTPException(status_code=404, detail="File not found")
-
-        raise HTTPException(status_code=500, detail="Failed to download file")
+    except ClientError as error:
+        raise HTTPException(
+            status_code=404, detail="File content not found in storage"
+        ) from error
 
 
 @app.delete("/files/{filename}")
