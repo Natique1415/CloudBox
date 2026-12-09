@@ -3,12 +3,15 @@ from fastapi.responses import StreamingResponse
 
 from app.services.s3 import (
     upload_file,
-    get_file_metadata,
     delete_file,
     s3_client,
     S3_BUCKET_NAME,
 )
-from app.services.dynamodb import create_file_metadata, list_file_metadata
+from app.services.dynamodb import (
+    create_file_metadata,
+    list_file_metadata,
+    get_file_metadata,
+)
 
 from botocore.exceptions import ClientError
 
@@ -91,29 +94,23 @@ def list_files_endpoint():
         ) from error
 
 
-@app.get("/files/{filename}")
-def get_file(filename: str):
+@app.get("/files/{file_id}")
+def get_file_endpoint(file_id: str):
     try:
-        metadata = get_file_metadata(filename)
+        metadata = get_file_metadata(file_id)
 
-        return {
-            "filename": filename,
-            "size": metadata["ContentLength"],
-            "content_type": metadata.get("ContentType"),
-            "last_modified": metadata["LastModified"],
-            "etag": metadata["ETag"],
-        }
-
-    except ClientError as e:
-        error_code = e.response["Error"]["Code"]
-
-        if error_code in ("404", "NoSuchKey", "NotFound"):
+        if metadata is None:
             raise HTTPException(status_code=404, detail="File not found")
 
-        raise HTTPException(status_code=500, detail="Failed to retrieve file metadata")
+        return metadata
 
-    except Exception:
-        raise HTTPException(status_code=500, detail="An unexpected error occurred")
+    except HTTPException:
+        raise
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500, detail="Failed to retrieve file metadata"
+        ) from error
 
 
 @app.get("/files/{filename}/download")
