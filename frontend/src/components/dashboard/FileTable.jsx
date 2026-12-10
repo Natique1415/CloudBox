@@ -21,6 +21,7 @@ import {
 
 function getFileIcon(contentType = '') {
     if (contentType.startsWith('image/')) return Image
+
     if (
         contentType.includes('spreadsheet') ||
         contentType.includes('excel') ||
@@ -28,18 +29,43 @@ function getFileIcon(contentType = '') {
     ) {
         return FileSpreadsheet
     }
+
     if (contentType === 'application/pdf' || contentType.startsWith('text/')) {
         return FileText
     }
+
     return File
+}
+
+function formatFileType(contentType = '') {
+    const types = {
+        'text/plain': 'TXT',
+        'text/html': 'HTML',
+        'text/css': 'CSS',
+        'text/csv': 'CSV',
+        'application/pdf': 'PDF',
+        'application/json': 'JSON',
+        'application/zip': 'ZIP',
+    }
+
+    return (
+        types[contentType] ||
+        contentType.split('/').pop()?.toUpperCase() ||
+        'FILE'
+    )
 }
 
 function formatSize(bytes = 0) {
     if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+
+    if (bytes < 1024 * 1024) {
+        return `${(bytes / 1024).toFixed(1)} KB`
+    }
+
     if (bytes < 1024 * 1024 * 1024) {
         return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
     }
+
     return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
 }
 
@@ -57,21 +83,13 @@ function formatDate(dateString) {
     })
 }
 
-function formatFileType(contentType = '') {
-    const types = {
-        'text/plain': 'TXT',
-        'text/html': 'HTML',
-        'text/css': 'CSS',
-        'text/csv': 'CSV',
-        'application/pdf': 'PDF',
-        'application/json': 'JSON',
-        'application/zip': 'ZIP',
-    }
-
-    return types[contentType] || contentType.split('/').pop()?.toUpperCase() || 'FILE'
-}
-
-function FileTable({ files = [], onDownload, onDelete }) {
+function FileTable({
+    files = [],
+    onDownload,
+    onDelete,
+    downloadingFileId,
+    deletingFileId,
+}) {
     return (
         <div className="overflow-x-auto rounded-xl border bg-white">
             <Table>
@@ -112,12 +130,11 @@ function FileTable({ files = [], onDownload, onDelete }) {
                                     </TableCell>
 
                                     <TableCell>
-                                        <Badge variant="secondary">
-                                            {fileType.toUpperCase()}
-                                        </Badge>
+                                        <Badge variant="secondary">{fileType}</Badge>
                                     </TableCell>
 
                                     <TableCell>{formatSize(file.size)}</TableCell>
+
                                     <TableCell>{formatDate(file.uploaded_at)}</TableCell>
 
                                     <TableCell>
@@ -126,6 +143,11 @@ function FileTable({ files = [], onDownload, onDelete }) {
                                                 variant="ghost"
                                                 size="icon"
                                                 title="Download"
+                                                className="text-gray-500 hover:bg-blue-50 hover:text-blue-600"
+                                                disabled={
+                                                    downloadingFileId === file.file_id ||
+                                                    deletingFileId === file.file_id
+                                                }
                                                 onClick={() => onDownload?.(file)}
                                             >
                                                 <Download className="h-4 w-4" />
@@ -135,6 +157,11 @@ function FileTable({ files = [], onDownload, onDelete }) {
                                                 variant="ghost"
                                                 size="icon"
                                                 title="Delete"
+                                                className="text-gray-500 hover:bg-red-50 hover:text-red-600"
+                                                disabled={
+                                                    deletingFileId === file.file_id ||
+                                                    downloadingFileId === file.file_id
+                                                }
                                                 onClick={() => onDelete?.(file)}
                                             >
                                                 <Trash2 className="h-4 w-4" />
