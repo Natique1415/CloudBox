@@ -6,6 +6,7 @@ import {
     File,
     Download,
     Trash2,
+    Eye,
 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -83,8 +84,16 @@ function formatDate(dateString) {
     })
 }
 
+function isPdfFile(file) {
+    return (
+        file.content_type === 'application/pdf' ||
+        file.filename?.toLowerCase().endsWith('.pdf')
+    )
+}
+
 function FileTable({
     files = [],
+    onPreview,
     onDownload,
     onDelete,
     downloadingFileId,
@@ -117,6 +126,11 @@ function FileTable({
                         files.map((file) => {
                             const Icon = getFileIcon(file.content_type)
                             const fileType = formatFileType(file.content_type)
+                            const isPdf = isPdfFile(file)
+
+                            const isBusy =
+                                downloadingFileId === file.file_id ||
+                                deletingFileId === file.file_id
 
                             return (
                                 <TableRow key={file.file_id}>
@@ -139,15 +153,25 @@ function FileTable({
 
                                     <TableCell>
                                         <div className="flex justify-end gap-1">
+                                            {isPdf && (
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    title="Preview PDF"
+                                                    className="text-gray-500 hover:bg-blue-50 hover:text-blue-600"
+                                                    disabled={isBusy}
+                                                    onClick={() => onPreview?.(file)}
+                                                >
+                                                    <Eye className="h-4 w-4" />
+                                                </Button>
+                                            )}
+
                                             <Button
                                                 variant="ghost"
                                                 size="icon"
                                                 title="Download"
                                                 className="text-gray-500 hover:bg-blue-50 hover:text-blue-600"
-                                                disabled={
-                                                    downloadingFileId === file.file_id ||
-                                                    deletingFileId === file.file_id
-                                                }
+                                                disabled={isBusy}
                                                 onClick={() => onDownload?.(file)}
                                             >
                                                 <Download className="h-4 w-4" />
@@ -158,10 +182,7 @@ function FileTable({
                                                 size="icon"
                                                 title="Delete"
                                                 className="text-gray-500 hover:bg-red-50 hover:text-red-600"
-                                                disabled={
-                                                    deletingFileId === file.file_id ||
-                                                    downloadingFileId === file.file_id
-                                                }
+                                                disabled={isBusy}
                                                 onClick={() => onDelete?.(file)}
                                             >
                                                 <Trash2 className="h-4 w-4" />

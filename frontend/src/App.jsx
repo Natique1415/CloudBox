@@ -4,6 +4,7 @@ import { Upload, RefreshCw } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
+
 import Sidebar from '@/components/dashboard/Sidebar'
 import Header from '@/components/dashboard/Header'
 import FileTable from '@/components/dashboard/FileTable'
@@ -115,6 +116,50 @@ function App() {
     }
   }
 
+  const handlePreview = async (file) => {
+    let previewTab = null
+
+    try {
+      setError('')
+
+      // Open the tab immediately to avoid popup blockers.
+      previewTab = window.open('', '_blank')
+
+      if (!previewTab) {
+        throw new Error('Please allow pop-ups to preview PDF files.')
+      }
+
+      previewTab.document.title = `Loading ${file.filename}...`
+      previewTab.document.body.innerHTML =
+        '<p style="font-family: sans-serif; padding: 24px;">Loading PDF...</p>'
+
+      const response = await fetch(
+        `${API_URL}/files/${file.file_id}/download`
+      )
+
+      if (!response.ok) {
+        throw new Error('Failed to load PDF')
+      }
+
+      const blob = await response.blob()
+      const pdfBlob = new Blob([blob], { type: 'application/pdf' })
+      const url = window.URL.createObjectURL(pdfBlob)
+
+      previewTab.location.href = url
+
+      // Keep the Blob URL available while the PDF tab loads.
+      setTimeout(() => {
+        window.URL.revokeObjectURL(url)
+      }, 60000)
+    } catch (err) {
+      if (previewTab && !previewTab.closed) {
+        previewTab.close()
+      }
+
+      setError(err.message || 'Unable to preview this PDF.')
+    }
+  }
+
   const handleDelete = async (file) => {
     const confirmed = window.confirm(
       `Are you sure you want to delete "${file.filename}"?`
@@ -219,6 +264,7 @@ function App() {
             ) : (
               <FileTable
                 files={files}
+                onPreview={handlePreview}
                 onDownload={handleDownload}
                 onDelete={handleDelete}
                 downloadingFileId={downloadingFileId}
