@@ -1,5 +1,13 @@
 
-import { FileText, Image, FileSpreadsheet, Download, Trash2 } from 'lucide-react'
+import {
+    FileText,
+    Image,
+    FileSpreadsheet,
+    File,
+    Download,
+    Trash2,
+} from 'lucide-react'
+
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -11,31 +19,59 @@ import {
     TableRow,
 } from '@/components/ui/table'
 
-const files = [
-    {
-        name: 'Project Report.pdf',
-        type: 'PDF',
-        size: '2.4 MB',
-        date: 'Dec 10, 2026',
-        icon: FileText,
-    },
-    {
-        name: 'Profile Photo.png',
-        type: 'Image',
-        size: '1.2 MB',
-        date: 'Dec 9, 2026',
-        icon: Image,
-    },
-    {
-        name: 'Expenses.xlsx',
-        type: 'Spreadsheet',
-        size: '840 KB',
-        date: 'Dec 8, 2026',
-        icon: FileSpreadsheet,
-    },
-]
+function getFileIcon(contentType = '') {
+    if (contentType.startsWith('image/')) return Image
+    if (
+        contentType.includes('spreadsheet') ||
+        contentType.includes('excel') ||
+        contentType.includes('csv')
+    ) {
+        return FileSpreadsheet
+    }
+    if (contentType === 'application/pdf' || contentType.startsWith('text/')) {
+        return FileText
+    }
+    return File
+}
 
-function FileTable() {
+function formatSize(bytes = 0) {
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+    if (bytes < 1024 * 1024 * 1024) {
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    }
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
+}
+
+function formatDate(dateString) {
+    if (!dateString) return 'Unknown'
+
+    const date = new Date(dateString)
+
+    if (Number.isNaN(date.getTime())) return 'Unknown'
+
+    return date.toLocaleDateString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+    })
+}
+
+function formatFileType(contentType = '') {
+    const types = {
+        'text/plain': 'TXT',
+        'text/html': 'HTML',
+        'text/css': 'CSS',
+        'text/csv': 'CSV',
+        'application/pdf': 'PDF',
+        'application/json': 'JSON',
+        'application/zip': 'ZIP',
+    }
+
+    return types[contentType] || contentType.split('/').pop()?.toUpperCase() || 'FILE'
+}
+
+function FileTable({ files = [], onDownload, onDelete }) {
     return (
         <div className="overflow-x-auto rounded-xl border bg-white">
             <Table>
@@ -50,38 +86,65 @@ function FileTable() {
                 </TableHeader>
 
                 <TableBody>
-                    {files.map((file) => {
-                        const Icon = file.icon
+                    {files.length === 0 ? (
+                        <TableRow>
+                            <TableCell
+                                colSpan={5}
+                                className="h-32 text-center text-gray-500"
+                            >
+                                No files uploaded yet.
+                            </TableCell>
+                        </TableRow>
+                    ) : (
+                        files.map((file) => {
+                            const Icon = getFileIcon(file.content_type)
+                            const fileType = formatFileType(file.content_type)
 
-                        return (
-                            <TableRow key={file.name}>
-                                <TableCell className="font-medium">
-                                    <div className="flex items-center gap-3">
-                                        <Icon className="h-5 w-5 text-gray-500" />
-                                        {file.name}
-                                    </div>
-                                </TableCell>
+                            return (
+                                <TableRow key={file.file_id}>
+                                    <TableCell className="font-medium">
+                                        <div className="flex items-center gap-3">
+                                            <Icon className="h-5 w-5 shrink-0 text-gray-500" />
+                                            <span className="max-w-[220px] truncate">
+                                                {file.filename}
+                                            </span>
+                                        </div>
+                                    </TableCell>
 
-                                <TableCell>
-                                    <Badge variant="secondary">{file.type}</Badge>
-                                </TableCell>
+                                    <TableCell>
+                                        <Badge variant="secondary">
+                                            {fileType.toUpperCase()}
+                                        </Badge>
+                                    </TableCell>
 
-                                <TableCell>{file.size}</TableCell>
-                                <TableCell>{file.date}</TableCell>
+                                    <TableCell>{formatSize(file.size)}</TableCell>
+                                    <TableCell>{formatDate(file.uploaded_at)}</TableCell>
 
-                                <TableCell>
-                                    <div className="flex justify-end gap-1">
-                                        <Button variant="ghost" size="icon" title="Download">
-                                            <Download className="h-4 w-4" />
-                                        </Button>
-                                        <Button variant="ghost" size="icon" title="Delete">
-                                            <Trash2 className="h-4 w-4" />
-                                        </Button>
-                                    </div>
-                                </TableCell>
-                            </TableRow>
-                        )
-                    })}
+                                    <TableCell>
+                                        <div className="flex justify-end gap-1">
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                title="Download"
+                                                onClick={() => onDownload?.(file)}
+                                            >
+                                                <Download className="h-4 w-4" />
+                                            </Button>
+
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                title="Delete"
+                                                onClick={() => onDelete?.(file)}
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                            )
+                        })
+                    )}
                 </TableBody>
             </Table>
         </div>
