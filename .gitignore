@@ -1,9 +1,36 @@
+# Python
 .venv/
 __pycache__/
-*.pyc
-.env
-.vscode/
+*.py[cod]
 .pytest_cache/
 
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# LocalStack
 localstack-data/
 
+# Node.js
+node_modules/
+frontend/node_modules/
+
+# Build output
+frontend/dist/
+
+# Vite
+frontend/.vite/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
