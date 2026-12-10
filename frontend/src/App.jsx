@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Upload, RefreshCw } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -19,6 +19,10 @@ function App() {
   const [uploading, setUploading] = useState(false)
   const [downloadingFileId, setDownloadingFileId] = useState(null)
   const [deletingFileId, setDeletingFileId] = useState(null)
+
+  const [activeView, setActiveView] = useState('all')
+  const [searchQuery, setSearchQuery] = useState('')
+
   const [error, setError] = useState('')
   const [uploadMessage, setUploadMessage] = useState('')
 
@@ -45,6 +49,30 @@ function App() {
   useEffect(() => {
     fetchFiles()
   }, [fetchFiles])
+
+  // Filter and sort files based on the selected view and search query.
+  const visibleFiles = useMemo(() => {
+    let result = [...files]
+
+    if (searchQuery.trim()) {
+      const query = searchQuery.trim().toLowerCase()
+
+      result = result.filter((file) =>
+        file.filename?.toLowerCase().includes(query)
+      )
+    }
+
+    if (activeView === 'recent') {
+      result.sort((a, b) => {
+        const dateA = new Date(a.uploaded_at).getTime() || 0
+        const dateB = new Date(b.uploaded_at).getTime() || 0
+
+        return dateB - dateA
+      })
+    }
+
+    return result
+  }, [files, searchQuery, activeView])
 
   const handleUploadClick = () => {
     fileInputRef.current?.click()
@@ -122,7 +150,6 @@ function App() {
     try {
       setError('')
 
-      // Open the tab immediately to avoid popup blockers.
       previewTab = window.open('', '_blank')
 
       if (!previewTab) {
@@ -147,7 +174,6 @@ function App() {
 
       previewTab.location.href = url
 
-      // Keep the Blob URL available while the PDF tab loads.
       setTimeout(() => {
         window.URL.revokeObjectURL(url)
       }, 60000)
@@ -191,22 +217,32 @@ function App() {
     }
   }
 
+  const viewTitle = activeView === 'recent' ? 'Recent files' : 'All files'
+
   return (
     <TooltipProvider>
       <div className="flex min-h-screen bg-gray-50">
-        <Sidebar />
+        <Sidebar
+          activeView={activeView}
+          onNavigate={setActiveView}
+        />
 
         <div className="min-w-0 flex-1">
-          <Header />
+          <Header
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+          />
 
           <main className="p-4 md:p-8">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h1 className="text-2xl font-semibold text-gray-900">
-                  All files
+                  {viewTitle}
                 </h1>
                 <p className="mt-1 text-sm text-gray-500">
-                  Manage your uploaded files.
+                  {activeView === 'recent'
+                    ? 'Your most recently uploaded files.'
+                    : 'Manage your uploaded files.'}
                 </p>
               </div>
 
@@ -220,7 +256,10 @@ function App() {
                   Refresh
                 </Button>
 
-                <Button onClick={handleUploadClick} disabled={uploading}>
+                <Button
+                  onClick={handleUploadClick}
+                  disabled={uploading}
+                >
                   <Upload className="mr-2 h-4 w-4" />
                   {uploading ? 'Uploading...' : 'Upload file'}
                 </Button>
@@ -254,7 +293,9 @@ function App() {
             )}
 
             <div className="mb-3 text-sm text-gray-500">
-              {loading ? 'Loading files...' : `${files.length} files`}
+              {loading
+                ? 'Loading files...'
+                : `${visibleFiles.length} files`}
             </div>
 
             {loading ? (
@@ -263,7 +304,14 @@ function App() {
               </div>
             ) : (
               <FileTable
-                files={files}
+                files={visibleFiles}
+                emptyMessage={
+                  searchQuery.trim()
+                    ? 'No files match your search.'
+                    : activeView === 'recent'
+                      ? 'No recent files.'
+                      : 'No files uploaded yet.'
+                }
                 onPreview={handlePreview}
                 onDownload={handleDownload}
                 onDelete={handleDelete}

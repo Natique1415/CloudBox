@@ -2,7 +2,7 @@
 import { Search, CircleUserRound, Cloud } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 
-function Header() {
+function Header({ searchQuery, onSearchChange }) {
     return (
         <header className="flex h-16 items-center justify-between gap-3 border-b bg-white px-4 sm:px-6 lg:px-8">
             <div className="flex shrink-0 items-center gap-2 md:hidden">
@@ -14,6 +14,8 @@ function Header() {
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                 <Input
                     placeholder="Search your files..."
+                    value={searchQuery}
+                    onChange={(event) => onSearchChange(event.target.value)}
                     className="pl-10"
                 />
             </div>

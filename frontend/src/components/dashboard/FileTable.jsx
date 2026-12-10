@@ -91,8 +91,11 @@ function isPdfFile(file) {
     )
 }
 
+
+
 function FileTable({
     files = [],
+    emptyMessage = 'No files uploaded yet.',
     onPreview,
     onDownload,
     onDelete,
@@ -119,7 +122,7 @@ function FileTable({
                                 colSpan={5}
                                 className="h-32 text-center text-gray-500"
                             >
-                                No files uploaded yet.
+                                {emptyMessage}
                             </TableCell>
                         </TableRow>
                     ) : (
