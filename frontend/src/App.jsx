@@ -52,6 +52,27 @@ function App() {
     fetchFiles()
   }, [fetchFiles])
 
+  useEffect(() => {
+    if (!uploadMessage) return
+
+    const timer = setTimeout(() => {
+      setUploadMessage('')
+    }, 4000)
+
+    return () => clearTimeout(timer)
+  }, [uploadMessage])
+
+  // Automatically dismiss error messages after 6 seconds.
+  useEffect(() => {
+    if (!error) return
+
+    const timer = setTimeout(() => {
+      setError('')
+    }, 6000)
+
+    return () => clearTimeout(timer)
+  }, [error])
+
   // Filter and sort files based on the selected view and search query.
   const visibleFiles = useMemo(() => {
     let result = [...files]
