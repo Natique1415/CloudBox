@@ -3,16 +3,11 @@ import {
     Cloud,
     Files,
     Clock3,
-    Star,
-    Trash2,
-    Settings,
 } from 'lucide-react'
 
 const navigation = [
     { label: 'All files', icon: Files, value: 'all' },
     { label: 'Recent', icon: Clock3, value: 'recent' },
-    { label: 'Starred', icon: Star },
-    { label: 'Trash', icon: Trash2 },
 ]
 
 function Sidebar({ activeView, onNavigate }) {
@@ -28,19 +23,14 @@ function Sidebar({ activeView, onNavigate }) {
             <nav className="flex-1 space-y-2">
                 {navigation.map(({ label, icon: Icon, value }) => {
                     const active = activeView === value
-                    const enabled = Boolean(value)
 
                     return (
                         <button
                             key={label}
-                            disabled={!enabled}
-                            onClick={() => enabled && onNavigate(value)}
-                            title={!enabled ? `${label} is not implemented yet` : label}
+                            onClick={() => onNavigate(value)}
                             className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${active
-                                    ? 'bg-blue-50 text-blue-700'
-                                    : enabled
-                                        ? 'text-gray-600 hover:bg-gray-100'
-                                        : 'cursor-not-allowed text-gray-400'
+                                ? 'bg-blue-50 text-blue-700'
+                                : 'text-gray-600 hover:bg-gray-100'
                                 }`}
                         >
                             <Icon className="h-5 w-5" />
@@ -49,14 +39,6 @@ function Sidebar({ activeView, onNavigate }) {
                     )
                 })}
             </nav>
-
-            <button
-                disabled
-                className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-gray-400"
-            >
-                <Settings className="h-5 w-5" />
-                Settings
-            </button>
         </aside>
     )
 }
