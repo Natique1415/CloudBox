@@ -274,11 +274,7 @@ function App() {
   }
 
   const handleDelete = async (file) => {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${file.filename}"?`
-    )
 
-    if (!confirmed) return
 
     try {
       setDeletingFileId(file.file_id)

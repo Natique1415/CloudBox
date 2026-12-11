@@ -1,4 +1,6 @@
 
+import { useState } from 'react'
+
 import {
     FileText,
     Image,
@@ -11,6 +13,17 @@ import {
 
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+
 import {
     Table,
     TableBody,
@@ -91,8 +104,6 @@ function isPdfFile(file) {
     )
 }
 
-
-
 function FileTable({
     files = [],
     emptyMessage = 'No files uploaded yet.',
@@ -102,103 +113,156 @@ function FileTable({
     downloadingFileId,
     deletingFileId,
 }) {
+    const [fileToDelete, setFileToDelete] = useState(null)
+
+    const handleConfirmDelete = () => {
+        if (!fileToDelete) return
+
+        onDelete?.(fileToDelete)
+        setFileToDelete(null)
+    }
+
     return (
-        <div className="overflow-x-auto rounded-xl border bg-white">
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                        <TableHead>Name</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Size</TableHead>
-                        <TableHead>Uploaded</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                    </TableRow>
-                </TableHeader>
-
-                <TableBody>
-                    {files.length === 0 ? (
+        <>
+            <div className="overflow-x-auto rounded-xl border bg-white">
+                <Table>
+                    <TableHeader>
                         <TableRow>
-                            <TableCell
-                                colSpan={5}
-                                className="h-32 text-center text-gray-500"
-                            >
-                                {emptyMessage}
-                            </TableCell>
+                            <TableHead>Name</TableHead>
+                            <TableHead>Type</TableHead>
+                            <TableHead>Size</TableHead>
+                            <TableHead>Uploaded</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
-                    ) : (
-                        files.map((file) => {
-                            const Icon = getFileIcon(file.content_type)
-                            const fileType = formatFileType(file.content_type)
-                            const isPdf = isPdfFile(file)
+                    </TableHeader>
 
-                            const isBusy =
-                                downloadingFileId === file.file_id ||
-                                deletingFileId === file.file_id
+                    <TableBody>
+                        {files.length === 0 ? (
+                            <TableRow>
+                                <TableCell
+                                    colSpan={5}
+                                    className="h-32 text-center text-gray-500"
+                                >
+                                    {emptyMessage}
+                                </TableCell>
+                            </TableRow>
+                        ) : (
+                            files.map((file) => {
+                                const Icon = getFileIcon(file.content_type)
+                                const fileType = formatFileType(file.content_type)
+                                const isPdf = isPdfFile(file)
 
-                            return (
-                                <TableRow key={file.file_id}>
-                                    <TableCell className="font-medium">
-                                        <div className="flex items-center gap-3">
-                                            <Icon className="h-5 w-5 shrink-0 text-gray-500" />
-                                            <span className="max-w-[220px] truncate">
-                                                {file.filename}
-                                            </span>
-                                        </div>
-                                    </TableCell>
+                                const isBusy =
+                                    downloadingFileId === file.file_id ||
+                                    deletingFileId === file.file_id
 
-                                    <TableCell>
-                                        <Badge variant="secondary">{fileType}</Badge>
-                                    </TableCell>
+                                return (
+                                    <TableRow key={file.file_id}>
+                                        <TableCell className="font-medium">
+                                            <div className="flex items-center gap-3">
+                                                <Icon className="h-5 w-5 shrink-0 text-gray-500" />
+                                                <span className="max-w-[220px] truncate">
+                                                    {file.filename}
+                                                </span>
+                                            </div>
+                                        </TableCell>
 
-                                    <TableCell>{formatSize(file.size)}</TableCell>
+                                        <TableCell>
+                                            <Badge variant="secondary">
+                                                {fileType}
+                                            </Badge>
+                                        </TableCell>
 
-                                    <TableCell>{formatDate(file.uploaded_at)}</TableCell>
+                                        <TableCell>
+                                            {formatSize(file.size)}
+                                        </TableCell>
 
-                                    <TableCell>
-                                        <div className="flex justify-end gap-1">
-                                            {isPdf && (
+                                        <TableCell>
+                                            {formatDate(file.uploaded_at)}
+                                        </TableCell>
+
+                                        <TableCell>
+                                            <div className="flex justify-end gap-1">
+                                                {isPdf && (
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        title="Preview PDF"
+                                                        className="text-gray-500 hover:bg-blue-50 hover:text-blue-600"
+                                                        disabled={isBusy}
+                                                        onClick={() => onPreview?.(file)}
+                                                    >
+                                                        <Eye className="h-4 w-4" />
+                                                    </Button>
+                                                )}
+
                                                 <Button
                                                     variant="ghost"
                                                     size="icon"
-                                                    title="Preview PDF"
+                                                    title="Download"
                                                     className="text-gray-500 hover:bg-blue-50 hover:text-blue-600"
                                                     disabled={isBusy}
-                                                    onClick={() => onPreview?.(file)}
+                                                    onClick={() => onDownload?.(file)}
                                                 >
-                                                    <Eye className="h-4 w-4" />
+                                                    <Download className="h-4 w-4" />
                                                 </Button>
-                                            )}
 
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                title="Download"
-                                                className="text-gray-500 hover:bg-blue-50 hover:text-blue-600"
-                                                disabled={isBusy}
-                                                onClick={() => onDownload?.(file)}
-                                            >
-                                                <Download className="h-4 w-4" />
-                                            </Button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    title="Delete"
+                                                    className="text-gray-500 hover:bg-red-50 hover:text-red-600"
+                                                    disabled={isBusy}
+                                                    onClick={() => setFileToDelete(file)}
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                )
+                            })
+                        )}
+                    </TableBody>
+                </Table>
+            </div>
 
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                title="Delete"
-                                                className="text-gray-500 hover:bg-red-50 hover:text-red-600"
-                                                disabled={isBusy}
-                                                onClick={() => onDelete?.(file)}
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </Button>
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                            )
-                        })
-                    )}
-                </TableBody>
-            </Table>
-        </div>
+            <AlertDialog
+                open={Boolean(fileToDelete)}
+                onOpenChange={(open) => {
+                    if (!open) setFileToDelete(null)
+                }}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            Delete this file?
+                        </AlertDialogTitle>
+
+                        <AlertDialogDescription>
+                            Are you sure you want to delete{' '}
+                            <span className="font-semibold text-gray-900">
+                                {fileToDelete?.filename}
+                            </span>
+                            ? This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>
+                            Cancel
+                        </AlertDialogCancel>
+
+                        <AlertDialogAction
+                            className="bg-red-600 text-white hover:bg-red-700"
+                            onClick={handleConfirmDelete}
+                        >
+                            Delete file
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </>
     )
 }
 
