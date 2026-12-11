@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Upload, RefreshCw } from 'lucide-react'
+import { Upload, RefreshCw, CloudUpload } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -13,10 +13,12 @@ const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
 
 function App() {
   const fileInputRef = useRef(null)
+  const dragCounterRef = useRef(0)
 
   const [files, setFiles] = useState([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
+  const [isDragging, setIsDragging] = useState(false)
   const [downloadingFileId, setDownloadingFileId] = useState(null)
   const [deletingFileId, setDeletingFileId] = useState(null)
 
@@ -78,37 +80,101 @@ function App() {
     fileInputRef.current?.click()
   }
 
-  const handleFileUpload = async (event) => {
-    const file = event.target.files?.[0]
+  // Upload one or multiple files.
+  const handleUploadFiles = async (fileList) => {
+    const selectedFiles = Array.from(fileList || [])
 
-    if (!file) return
+    if (!selectedFiles.length || uploading) return
 
     try {
       setUploading(true)
       setError('')
       setUploadMessage('')
 
-      const formData = new FormData()
-      formData.append('file', file)
+      const successfulFiles = []
+      const failedFiles = []
 
-      const response = await fetch(`${API_URL}/files/upload`, {
-        method: 'POST',
-        body: formData,
-      })
+      for (const file of selectedFiles) {
+        try {
+          const formData = new FormData()
+          formData.append('file', file)
 
-      if (!response.ok) {
-        const data = await response.json()
-        throw new Error(data.detail || 'File upload failed')
+          const response = await fetch(`${API_URL}/files/upload`, {
+            method: 'POST',
+            body: formData,
+          })
+
+          if (!response.ok) {
+            const data = await response.json().catch(() => ({}))
+            throw new Error(data.detail || 'Upload failed')
+          }
+
+          successfulFiles.push(file.name)
+        } catch (err) {
+          failedFiles.push(`${file.name}: ${err.message}`)
+        }
       }
 
-      setUploadMessage(`"${file.name}" uploaded successfully.`)
-      await fetchFiles()
-    } catch (err) {
-      setError(err.message || 'File upload failed.')
+      if (successfulFiles.length) {
+        setUploadMessage(
+          successfulFiles.length === 1
+            ? `"${successfulFiles[0]}" uploaded successfully.`
+            : `${successfulFiles.length} files uploaded successfully.`
+        )
+
+        await fetchFiles()
+      }
+
+      if (failedFiles.length) {
+        setError(`Some files could not be uploaded: ${failedFiles.join('; ')}`)
+      }
     } finally {
       setUploading(false)
-      event.target.value = ''
     }
+  }
+
+  const handleFileUpload = async (event) => {
+    await handleUploadFiles(event.target.files)
+    event.target.value = ''
+  }
+
+  // Detect when files are dragged over the dashboard.
+  const handleDragEnter = (event) => {
+    if (!Array.from(event.dataTransfer.types || []).includes('Files')) return
+
+    event.preventDefault()
+    dragCounterRef.current += 1
+    setIsDragging(true)
+  }
+
+  const handleDragLeave = (event) => {
+    if (!Array.from(event.dataTransfer.types || []).includes('Files')) return
+
+    event.preventDefault()
+    dragCounterRef.current -= 1
+
+    if (dragCounterRef.current <= 0) {
+      dragCounterRef.current = 0
+      setIsDragging(false)
+    }
+  }
+
+  const handleDragOver = (event) => {
+    if (!Array.from(event.dataTransfer.types || []).includes('Files')) return
+
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
+  }
+
+  const handleDrop = async (event) => {
+    if (!Array.from(event.dataTransfer.types || []).includes('Files')) return
+
+    event.preventDefault()
+
+    dragCounterRef.current = 0
+    setIsDragging(false)
+
+    await handleUploadFiles(event.dataTransfer.files)
   }
 
   const handleDownload = async (file) => {
@@ -221,7 +287,13 @@ function App() {
 
   return (
     <TooltipProvider>
-      <div className="flex min-h-screen bg-gray-50">
+      <div
+        className="flex min-h-screen bg-gray-50"
+        onDragEnter={handleDragEnter}
+        onDragLeave={handleDragLeave}
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+      >
         <Sidebar
           activeView={activeView}
           onNavigate={setActiveView}
@@ -267,6 +339,7 @@ function App() {
                 <input
                   ref={fileInputRef}
                   type="file"
+                  multiple
                   className="hidden"
                   onChange={handleFileUpload}
                 />
@@ -321,6 +394,22 @@ function App() {
             )}
           </main>
         </div>
+
+        {isDragging && (
+          <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-blue-600/10 p-6 backdrop-blur-sm">
+            <div className="flex h-full w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-blue-500 bg-white/95">
+              <CloudUpload className="mb-4 h-16 w-16 text-blue-600" />
+
+              <h2 className="text-2xl font-semibold text-gray-900">
+                Drop files to upload
+              </h2>
+
+              <p className="mt-2 text-sm text-gray-500">
+                Release your files anywhere to upload them to CloudBox.
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     </TooltipProvider>
   )
