@@ -124,7 +124,7 @@ function FileTable({
 
     return (
         <>
-            <div className="overflow-x-auto rounded-xl border bg-white">
+            <div className="overflow-x-auto rounded-xl border border-border bg-card text-card-foreground">
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -141,7 +141,7 @@ function FileTable({
                             <TableRow>
                                 <TableCell
                                     colSpan={5}
-                                    className="h-32 text-center text-gray-500"
+                                    className="h-32 text-center text-muted-foreground"
                                 >
                                     {emptyMessage}
                                 </TableCell>
@@ -160,7 +160,7 @@ function FileTable({
                                     <TableRow key={file.file_id}>
                                         <TableCell className="font-medium">
                                             <div className="flex items-center gap-3">
-                                                <Icon className="h-5 w-5 shrink-0 text-gray-500" />
+                                                <Icon className="h-5 w-5 shrink-0 text-muted-foreground" />
                                                 <span className="max-w-[220px] truncate">
                                                     {file.filename}
                                                 </span>
@@ -188,7 +188,7 @@ function FileTable({
                                                         variant="ghost"
                                                         size="icon"
                                                         title="Preview PDF"
-                                                        className="text-gray-500 hover:bg-blue-50 hover:text-blue-600"
+                                                        className="text-muted-foreground hover:bg-blue-100 hover:text-blue-600 dark:hover:bg-blue-950"
                                                         disabled={isBusy}
                                                         onClick={() => onPreview?.(file)}
                                                     >
@@ -200,7 +200,7 @@ function FileTable({
                                                     variant="ghost"
                                                     size="icon"
                                                     title="Download"
-                                                    className="text-gray-500 hover:bg-blue-50 hover:text-blue-600"
+                                                    className="text-muted-foreground hover:bg-blue-100 hover:text-blue-600 dark:hover:bg-blue-950"
                                                     disabled={isBusy}
                                                     onClick={() => onDownload?.(file)}
                                                 >
@@ -211,7 +211,7 @@ function FileTable({
                                                     variant="ghost"
                                                     size="icon"
                                                     title="Delete"
-                                                    className="text-gray-500 hover:bg-red-50 hover:text-red-600"
+                                                    className="text-muted-foreground hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-950"
                                                     disabled={isBusy}
                                                     onClick={() => setFileToDelete(file)}
                                                 >
@@ -241,7 +241,7 @@ function FileTable({
 
                         <AlertDialogDescription>
                             Are you sure you want to delete{' '}
-                            <span className="font-semibold text-gray-900">
+                            <span className="font-semibold text-foreground">
                                 {fileToDelete?.filename}
                             </span>
                             ? This action cannot be undone.

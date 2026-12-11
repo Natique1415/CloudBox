@@ -28,6 +28,27 @@ function App() {
   const [error, setError] = useState('')
   const [uploadMessage, setUploadMessage] = useState('')
 
+  // Initialize theme from saved preference or system preference.
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    const savedTheme = localStorage.getItem('cloudbox-theme')
+
+    if (savedTheme) {
+      return savedTheme === 'dark'
+    }
+
+    return window.matchMedia('(prefers-color-scheme: dark)').matches
+  })
+
+  // Apply theme and persist the user's preference.
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDarkMode)
+
+    localStorage.setItem(
+      'cloudbox-theme',
+      isDarkMode ? 'dark' : 'light'
+    )
+  }, [isDarkMode])
+
   const fetchFiles = useCallback(async () => {
     try {
       setLoading(true)
@@ -52,6 +73,7 @@ function App() {
     fetchFiles()
   }, [fetchFiles])
 
+  // Automatically dismiss success messages after 4 seconds.
   useEffect(() => {
     if (!uploadMessage) return
 
@@ -101,7 +123,7 @@ function App() {
     fileInputRef.current?.click()
   }
 
-  // Upload one or multiple files.
+  // Upload one or multiple files sequentially.
   const handleUploadFiles = async (fileList) => {
     const selectedFiles = Array.from(fileList || [])
 
@@ -274,8 +296,6 @@ function App() {
   }
 
   const handleDelete = async (file) => {
-
-
     try {
       setDeletingFileId(file.file_id)
       setError('')
@@ -305,7 +325,7 @@ function App() {
   return (
     <TooltipProvider>
       <div
-        className="flex min-h-screen bg-gray-50"
+        className="flex min-h-screen bg-background text-foreground"
         onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
         onDragOver={handleDragOver}
@@ -320,15 +340,17 @@ function App() {
           <Header
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
+            isDarkMode={isDarkMode}
+            onToggleTheme={() => setIsDarkMode((prev) => !prev)}
           />
 
           <main className="p-4 md:p-8">
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h1 className="text-2xl font-semibold text-gray-900">
+                <h1 className="text-2xl font-semibold text-foreground">
                   {viewTitle}
                 </h1>
-                <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-muted-foreground">
                   {activeView === 'recent'
                     ? 'Your most recently uploaded files.'
                     : 'Manage your uploaded files.'}
@@ -364,13 +386,13 @@ function App() {
             </div>
 
             {uploadMessage && (
-              <div className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
+              <div className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-300">
                 {uploadMessage}
               </div>
             )}
 
             {error && (
-              <div className="mb-4 flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              <div className="mb-4 flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
                 <span>{error}</span>
                 <Button
                   variant="outline"
@@ -382,14 +404,14 @@ function App() {
               </div>
             )}
 
-            <div className="mb-3 text-sm text-gray-500">
+            <div className="mb-3 text-sm text-muted-foreground">
               {loading
                 ? 'Loading files...'
                 : `${visibleFiles.length} files`}
             </div>
 
             {loading ? (
-              <div className="rounded-xl border bg-white p-8 text-center text-sm text-gray-500">
+              <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
                 Loading your files...
               </div>
             ) : (
@@ -414,14 +436,14 @@ function App() {
 
         {isDragging && (
           <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-blue-600/10 p-6 backdrop-blur-sm">
-            <div className="flex h-full w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-blue-500 bg-white/95">
+            <div className="flex h-full w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-blue-500 bg-background/95">
               <CloudUpload className="mb-4 h-16 w-16 text-blue-600" />
 
-              <h2 className="text-2xl font-semibold text-gray-900">
+              <h2 className="text-2xl font-semibold text-foreground">
                 Drop files to upload
               </h2>
 
-              <p className="mt-2 text-sm text-gray-500">
+              <p className="mt-2 text-sm text-muted-foreground">
                 Release your files anywhere to upload them to CloudBox.
               </p>
             </div>

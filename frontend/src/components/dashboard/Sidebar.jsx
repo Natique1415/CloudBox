@@ -12,7 +12,7 @@ const navigation = [
 
 function Sidebar({ activeView, onNavigate }) {
     return (
-        <aside className="flex h-screen w-64 shrink-0 flex-col border-r bg-white p-5">
+        <aside className="flex h-screen w-64 shrink-0 flex-col border-r border-border bg-sidebar p-5 text-sidebar-foreground">
             <div className="mb-10 flex items-center gap-2">
                 <Cloud className="h-7 w-7 text-blue-600" />
                 <span className="text-xl font-semibold tracking-tight">
@@ -29,8 +29,8 @@ function Sidebar({ activeView, onNavigate }) {
                             key={label}
                             onClick={() => onNavigate(value)}
                             className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${active
-                                ? 'bg-blue-50 text-blue-700'
-                                : 'text-gray-600 hover:bg-gray-100'
+                                    ? 'bg-sidebar-accent text-sidebar-accent-foreground'
+                                    : 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
                                 }`}
                         >
                             <Icon className="h-5 w-5" />
