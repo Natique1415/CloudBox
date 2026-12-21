@@ -143,6 +143,7 @@ function interceptUploads() {
   vi.spyOn(XMLHttpRequest.prototype, 'send').mockImplementation(function (body) {
     requests.push({
       file: body.get('file'),
+      parentId: body.get('parent_id'),
       progress: (loaded, total) => this.upload.onprogress({ loaded, total, lengthComputable: true }),
       finishTransfer: () => this.upload.onload(),
       respond: (status, detail) => {
@@ -232,4 +233,108 @@ test('a blocked PDF popup explains how to enable previews', async () => {
   await user.click(await screen.findByTitle('Preview PDF'))
   await screen.findByText(/Please allow pop-ups/)
   expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+const folder = { file_id: 'class', filename: 'Class', is_folder: true, uploaded_at: pdf.uploaded_at }
+
+test('creates a subfolder, uploads into it and navigates back with breadcrumbs', async () => {
+  const user = userEvent.setup()
+  const requests = interceptUploads()
+  const sub = { ...folder, file_id: 'lab', filename: 'Lab', parent_id: folder.file_id }
+  fetch.mockResolvedValueOnce(fileList(folder))
+    .mockResolvedValueOnce(Response.json(sub, { status: 201 }))
+    .mockResolvedValueOnce(fileList(folder, sub, { ...pdf, parent_id: sub.file_id }))
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Class' }))
+  await user.click(screen.getByRole('button', { name: 'New folder' }))
+  await user.type(screen.getByLabelText('Folder name'), 'Lab')
+  await user.click(screen.getByRole('button', { name: 'Create folder' }))
+  expect(fetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/folders$/), expect.objectContaining({
+    method: 'POST', body: JSON.stringify({ name: 'Lab', parent_id: 'class' }),
+  }))
+  await user.click(await screen.findByRole('button', { name: 'Lab' }))
+  fireEvent.drop(screen.getByRole('main'), {
+    dataTransfer: { types: ['Files'], files: [new File(['pdf'], pdf.filename)] },
+  })
+  expect(requests[0].parentId).toBe('lab')
+  await act(async () => requests[0].respond(200))
+  await screen.findByText(pdf.filename)
+  const path = screen.getByRole('navigation', { name: 'Folder path' })
+  await user.click(within(path).getByRole('button', { name: 'Class' }))
+  expect(screen.queryByText(pdf.filename)).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Lab' })).toBeInTheDocument()
+})
+
+test('renames a file and moves it from the grid into an existing folder', async () => {
+  const user = userEvent.setup()
+  const renamed = { ...notes, filename: 'Week 1.txt' }
+  fetch.mockResolvedValueOnce(fileList(folder, notes))
+    .mockResolvedValueOnce(Response.json(renamed))
+    .mockResolvedValueOnce(Response.json({ ...renamed, parent_id: 'class' }))
+  render(<App />)
+  await screen.findByText(notes.filename)
+  await user.click(screen.getByTitle('Grid view'))
+  const grid = screen.getByRole('list', { name: 'Files and folders' })
+  const fileCard = within(grid).getAllByRole('listitem')[1]
+  await user.click(within(fileCard).getByTitle('Rename'))
+  const input = screen.getByLabelText('File name')
+  await user.clear(input)
+  await user.type(input, renamed.filename)
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Rename' }))
+  expect(fetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/files\/id-2$/), expect.objectContaining({
+    method: 'PATCH', body: JSON.stringify({ filename: renamed.filename }),
+  }))
+  await within(fileCard).findByText(renamed.filename)
+  await user.click(within(fileCard).getByTitle('Move'))
+  await user.selectOptions(screen.getByLabelText('Destination'), 'class')
+  await user.click(screen.getByRole('button', { name: 'Move here' }))
+  expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ parent_id: 'class' })
+  expect(screen.queryByText(renamed.filename)).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Class' }))
+  expect(screen.getByText(renamed.filename)).toBeInTheDocument()
+})
+
+test('sorts by size and name and keeps the filter when switching views', async () => {
+  const user = userEvent.setup()
+  fetch.mockResolvedValueOnce(fileList(pdf, notes))
+  render(<App />)
+  await screen.findByText(notes.filename)
+  const sort = screen.getByLabelText('Sort by')
+  await user.selectOptions(sort, 'name')
+  expect(screen.getAllByRole('row')[1]).toHaveTextContent(notes.filename)
+  await user.selectOptions(sort, 'largest')
+  expect(screen.getAllByRole('row')[1]).toHaveTextContent(pdf.filename)
+  await user.selectOptions(screen.getByLabelText('Filter by type'), 'text')
+  await user.click(screen.getByTitle('Grid view'))
+  expect(screen.queryByText(pdf.filename)).not.toBeInTheDocument()
+  expect(screen.getByText(notes.filename)).toBeInTheDocument()
+  expect(localStorage.getItem('cloudbox-layout')).toBe('grid')
+  await user.click(screen.getByTitle('List view'))
+  expect(screen.getAllByRole('row')).toHaveLength(2)
+})
+
+test('text previews show markup literally', async () => {
+  const user = userEvent.setup()
+  const text = '<strong>Study notes</strong>'
+  fetch.mockResolvedValueOnce(fileList(notes)).mockResolvedValueOnce(new Response(text))
+  render(<App />)
+  await user.click(await screen.findByTitle('Preview text'))
+  expect(await screen.findByText(text)).toBeInTheDocument()
+  expect(screen.getByRole('dialog').querySelector('strong')).toBeNull()
+})
+
+test('image preview releases its object URL on close', async () => {
+  const user = userEvent.setup()
+  const image = { ...notes, filename: 'Lab.png', content_type: 'image/png' }
+  const revoke = vi.fn()
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = () => 'blob:lab'
+    static revokeObjectURL = revoke
+  })
+  fetch.mockResolvedValueOnce(fileList(image)).mockResolvedValueOnce(new Response('image'))
+  render(<App />)
+  await user.click(await screen.findByTitle('Preview image'))
+  expect(await screen.findByRole('img', { name: 'Lab.png' })).toHaveAttribute('src', 'blob:lab')
+  await user.click(screen.getByRole('button', { name: 'Close' }))
+  expect(revoke).toHaveBeenCalledWith('blob:lab')
 })

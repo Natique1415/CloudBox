@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { deleteFile, downloadFile, listFiles, previewPdf, uploadFile } from '@/services/files'
+import { deleteFile, downloadFile, listFiles, previewPdf, saveItem, uploadFile } from '@/services/files'
 
 function useTimedMessage(duration) {
   const [message, setMessage] = useState('')
@@ -49,7 +49,7 @@ export default function useFiles() {
     return loadFiles()
   }
 
-  async function handleUploadFiles(fileList) {
+  async function handleUploadFiles(fileList, parentId) {
     const selectedFiles = Array.from(fileList || [])
     if (!selectedFiles.length || uploadProgress) return
 
@@ -67,7 +67,7 @@ export default function useFiles() {
         })
         reportProgress(0)
         try {
-          await uploadFile(file, reportProgress)
+          await uploadFile(file, reportProgress, parentId)
           successfulFiles.push(file.name)
         } catch (err) {
           failedFiles.push(`${file.name}: ${err.message}`)
@@ -89,6 +89,16 @@ export default function useFiles() {
     } finally {
       setUploadProgress(null)
     }
+  }
+
+  async function handleSave(fileId, changes) {
+    const item = await saveItem(fileId, changes)
+    setFiles((items) => fileId
+      ? items.map((entry) => entry.file_id === fileId ? item : entry)
+      : [...items, item])
+    setError('')
+    const action = !fileId ? 'created' : 'filename' in changes ? 'renamed' : 'moved'
+    setSuccessMessage(`"${item.filename}" ${action} successfully.`)
   }
 
   async function handleDownload(file) {
@@ -125,7 +135,7 @@ export default function useFiles() {
     } catch (err) {
       // Avoid offering a stale download if the list refresh also fails.
       setFiles((items) => items.map((item) =>
-        item.file_id === file.file_id ? { ...item, deletion_pending: true } : item
+        !file.is_folder && item.file_id === file.file_id ? { ...item, deletion_pending: true } : item
       ))
       await refreshFiles()
       setError(err.message || 'File deletion failed.')
@@ -137,6 +147,6 @@ export default function useFiles() {
   return {
     files, loading, uploadProgress, downloadingFileId, deletingFileId,
     successMessage, error, refreshFiles, handleUploadFiles,
-    handleDownload, handlePreview, handleDelete,
+    handleDownload, handlePreview, handleDelete, handleSave,
   }
 }

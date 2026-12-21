@@ -50,7 +50,7 @@ export default function FileDropZone({ onUpload, children }) {
 
   return (
     <div
-      className="flex min-h-screen bg-background text-foreground"
+      className="flex min-h-screen flex-col bg-background text-foreground md:flex-row"
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
       onDragOver={handleDragOver}

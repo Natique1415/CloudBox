@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { Upload, RefreshCw } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { FolderPlus, Upload, RefreshCw } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -9,50 +9,35 @@ import Header from '@/components/dashboard/Header'
 import FileTable from '@/components/dashboard/FileTable'
 import FileDropZone from '@/components/dashboard/FileDropZone'
 import UploadProgress from '@/components/dashboard/UploadProgress'
+import FileToolbar from '@/components/dashboard/FileToolbar'
+import ItemDialog from '@/components/dashboard/ItemDialog'
+import PreviewDialog from '@/components/dashboard/PreviewDialog'
+import { fileKind } from '@/lib/fileView'
 import useFiles from '@/hooks/useFiles'
+import useFileBrowser from '@/hooks/useFileBrowser'
 import useTheme from '@/hooks/useTheme'
 
 function App() {
   const fileInputRef = useRef(null)
-  const [activeView, setActiveView] = useState('all')
-  const [searchQuery, setSearchQuery] = useState('')
+  const [editor, setEditor] = useState(null)
+  const [preview, setPreview] = useState(null)
   const { isDarkMode, toggleTheme } = useTheme()
   const {
     files, loading, uploadProgress, downloadingFileId, deletingFileId,
     successMessage, error, refreshFiles, handleUploadFiles,
-    handleDownload, handlePreview, handleDelete,
+    handleDownload, handlePreview, handleDelete, handleSave,
   } = useFiles()
 
-  // Filter and sort files based on the selected view and search query.
-  const visibleFiles = useMemo(() => {
-    let result = [...files]
-
-    if (searchQuery.trim()) {
-      const query = searchQuery.trim().toLowerCase()
-
-      result = result.filter((file) =>
-        file.filename?.toLowerCase().includes(query)
-      )
-    }
-
-    if (activeView === 'recent') {
-      result.sort((a, b) => {
-        const dateA = new Date(a.uploaded_at).getTime() || 0
-        const dateB = new Date(b.uploaded_at).getTime() || 0
-
-        return dateB - dateA
-      })
-    }
-
-    return result
-  }, [files, searchQuery, activeView])
+  const browser = useFileBrowser(files)
+  const { activeView, parentId, folders } = browser
+  const uploadHere = (selected) => handleUploadFiles(selected, parentId)
 
   const handleUploadClick = () => {
     fileInputRef.current?.click()
   }
 
   const handleFileUpload = async (event) => {
-    await handleUploadFiles(event.target.files)
+    await uploadHere(event.target.files)
     event.target.value = ''
   }
 
@@ -60,16 +45,16 @@ function App() {
 
   return (
     <TooltipProvider>
-      <FileDropZone onUpload={handleUploadFiles}>
+      <FileDropZone onUpload={uploadHere}>
         <Sidebar
           activeView={activeView}
-          onNavigate={setActiveView}
+          onNavigate={browser.navigate}
         />
 
         <div className="min-w-0 flex-1">
           <Header
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
+            searchQuery={browser.search}
+            onSearchChange={browser.setSearch}
             isDarkMode={isDarkMode}
             onToggleTheme={toggleTheme}
           />
@@ -87,7 +72,7 @@ function App() {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   onClick={refreshFiles}
@@ -96,6 +81,12 @@ function App() {
                   <RefreshCw className="mr-2 h-4 w-4" />
                   Refresh
                 </Button>
+
+                {activeView === 'all' && (
+                  <Button variant="outline" onClick={() => setEditor({ action: 'create' })}>
+                    <FolderPlus /> New folder
+                  </Button>
+                )}
 
                 <Button
                   onClick={handleUploadClick}
@@ -136,11 +127,7 @@ function App() {
               </div>
             )}
 
-            <div className="mb-3 text-sm text-muted-foreground">
-              {loading
-                ? 'Loading files...'
-                : `${visibleFiles.length} files`}
-            </div>
+            <FileToolbar {...browser.toolbar} loading={loading} />
 
             {loading ? (
               <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
@@ -148,15 +135,12 @@ function App() {
               </div>
             ) : (
               <FileTable
-                files={visibleFiles}
-                emptyMessage={
-                  searchQuery.trim()
-                    ? 'No files match your search.'
-                    : activeView === 'recent'
-                      ? 'No recent files.'
-                      : 'No files uploaded yet.'
-                }
-                onPreview={handlePreview}
+                files={browser.items}
+                layout={browser.layout}
+                emptyMessage={browser.emptyMessage}
+                onOpen={browser.openFolder}
+                onEdit={(action, item) => setEditor({ action, item })}
+                onPreview={(file) => fileKind(file) === 'pdf' ? handlePreview(file) : setPreview(file)}
                 onDownload={handleDownload}
                 onDelete={handleDelete}
                 downloadingFileId={downloadingFileId}
@@ -166,6 +150,11 @@ function App() {
           </main>
         </div>
       </FileDropZone>
+      {editor && (
+        <ItemDialog {...editor} folders={folders} parentId={parentId}
+          onSave={handleSave} onClose={() => setEditor(null)} />
+      )}
+      {preview && <PreviewDialog file={preview} onClose={() => setPreview(null)} />}
     </TooltipProvider>
   )
 }

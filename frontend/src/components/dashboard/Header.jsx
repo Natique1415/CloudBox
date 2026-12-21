@@ -19,7 +19,7 @@ function Header({
         <header className="flex h-16 items-center justify-between gap-3 border-b bg-background px-4 text-foreground sm:px-6 lg:px-8">
             <div className="flex shrink-0 items-center gap-2 md:hidden">
                 <Cloud className="h-6 w-6 text-blue-600" />
-                <span className="font-semibold">CloudBox</span>
+                <span className="hidden font-semibold sm:inline">CloudBox</span>
             </div>
 
             <div className="relative w-full max-w-md">

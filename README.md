@@ -23,6 +23,8 @@ The [DynamoDB service](app/services/dynamodb.py) creates, reads, lists, updates,
 | `content_type` | String | MIME type | `application/pdf` |
 | `uploaded_at` | String | UTC upload time | `2026-12-09T18:00:00+00:00` |
 | `owner_id` | String | Demo user | `local-user` |
+| `is_folder` | Boolean | Set on folders, which have no S3 object | `true` |
+| `parent_id` | String or null | Parent folder's ID. Missing or null means root. | `null` |
 | `deletion_pending` | Boolean | Present only during an unfinished deletion | `true` |
 
 The [startup script](localstack/init-aws.sh) creates a **Global Secondary Index** named `owner_id-index`. Its partition key is `owner_id` and its sort key is `uploaded_at`, so it can return one user's files in upload order. The current single-user dashboard lists files with a table scan and sorts recent files in React.
@@ -31,11 +33,13 @@ The [startup script](localstack/init-aws.sh) creates a **Global Secondary Index*
 
 | Method | Endpoint | What happens |
 | --- | --- | --- |
-| POST | `/files/upload` | Uploads the file to S3 and writes its metadata to DynamoDB. |
-| GET | `/files` | Returns file metadata and a count for the dashboard. |
+| POST | `/folders` | Creates a DynamoDB folder record with a name and optional parent ID. |
+| POST | `/files/upload` | Stores the file in S3 and writes metadata with an optional `parent_id`. |
+| GET | `/files` | Returns files and folders for the dashboard. |
 | GET | `/files/{file_id}` | Looks up one record by its DynamoDB partition key. |
+| PATCH | `/files/{file_id}` | Renames or moves an item by updating `filename` or `parent_id`. |
 | GET | `/files/{file_id}/download` | Reads the S3 key from DynamoDB and streams the file with its original name. |
-| DELETE | `/files/{file_id}` | Marks the record as pending, deletes the S3 object, then removes the record. |
+| DELETE | `/files/{file_id}` | Deletes a file and its metadata, or removes an empty folder. |
 
 ### What if the metadata write fails?
 
@@ -44,7 +48,9 @@ The [upload handler](app/main.py) attempts to roll back the S3 upload so a faile
 ```python
 upload_file(file.file, s3_key)
 try:
-    create_file_metadata(metadata)
+    with folder_lock:
+        check_parent(parent_id)
+        create_file_metadata(metadata)
 except Exception:
     delete_file(s3_key)
     raise
@@ -101,7 +107,7 @@ docker compose exec localstack awslocal s3 ls s3://cloudbox-storage
 docker compose exec localstack awslocal dynamodb scan --table-name cloudbox-metadata
 ```
 
-Look for two records with the same filename and different keys. Delete one copy in the dashboard and rerun both commands. The other copy should still download. You can also inspect the [file list](http://127.0.0.1:8000/files) or try the endpoints in the [API docs](http://127.0.0.1:8000/docs).
+Look for two records with the same filename and different keys. Create a folder, move one copy into it, rename it and rerun both commands. DynamoDB shows the new name and parent, while the S3 keys stay the same. You can also inspect the [file list](http://127.0.0.1:8000/files) or try the [API docs](http://127.0.0.1:8000/docs).
 
 To stop the demo, press **Ctrl+C** in the API and dashboard terminals, then run `docker compose down`. Uploaded files may disappear when LocalStack restarts.
 
@@ -135,7 +141,7 @@ For the backend suite, start LocalStack first.
 - [x] DynamoDB CRUD operations and tests
 - [x] S3 and DynamoDB integration
 - [x] UUID-based file identifiers and S3 object keys
-- [x] All five file API endpoints
+- [x] Seven file and folder API endpoints
 - [x] Upload rollback handling when metadata creation fails
 - [x] Recoverable deletion across S3 and DynamoDB
 - [x] Integration tests for S3, DynamoDB, and the file API
@@ -154,7 +160,10 @@ For the backend suite, start LocalStack first.
 - [x] Upload progress with filename, percentage, and batch position
 - [x] Drag-and-drop uploads
 - [x] File downloads
-- [x] PDF preview
+- [x] Nested folders, breadcrumbs, renaming and moving items
+- [x] PDF, image and text previews
+- [x] Sort by name, date or size and filter by file type
+- [x] Grid and list views with a saved preference
 - [x] File deletion with confirmation dialog
 - [x] Success and error notifications
 - [x] Light and dark mode with persistent preferences

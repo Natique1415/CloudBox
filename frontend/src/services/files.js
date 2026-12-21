@@ -8,11 +8,12 @@ export async function listFiles(signal) {
   return data.files || []
 }
 
-export function uploadFile(file, onProgress) {
+export function uploadFile(file, onProgress, parentId) {
   // XMLHttpRequest exposes browser upload progress for multipart requests.
   return new Promise((resolve, reject) => {
     const body = new FormData()
     body.append('file', file)
+    if (parentId) body.append('parent_id', parentId)
 
     const request = new XMLHttpRequest()
     request.open('POST', `${API_URL}/files/upload`)
@@ -43,8 +44,23 @@ export async function deleteFile(fileId) {
   }
 }
 
-async function fetchFileBlob(fileId, errorMessage) {
-  const response = await fetch(`${API_URL}/files/${fileId}/download`)
+export async function saveItem(fileId, changes) {
+  const path = fileId ? `/files/${fileId}` : '/folders'
+  const response = await fetch(`${API_URL}${path}`, {
+    method: fileId ? 'PATCH' : 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(changes),
+  })
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(typeof data.detail === 'string' ? data.detail : 'Could not save changes.')
+  }
+  return response.json()
+}
+
+export async function fetchFileBlob(fileId, errorMessage, signal) {
+  const url = `${API_URL}/files/${fileId}/download`
+  const response = signal ? await fetch(url, { signal }) : await fetch(url)
   if (!response.ok) throw new Error(errorMessage)
   return response.blob()
 }

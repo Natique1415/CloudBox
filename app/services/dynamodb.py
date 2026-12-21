@@ -39,7 +39,13 @@ def get_file_metadata(file_id: str) -> dict[str, Any] | None:
 def list_file_metadata() -> list[dict[str, Any]]:
     """Retrieve all file metadata."""
     response = table.scan(ConsistentRead=True)
-    return response.get("Items", [])
+    items = response.get("Items", [])
+    while response.get("LastEvaluatedKey"):
+        response = table.scan(
+            ConsistentRead=True, ExclusiveStartKey=response["LastEvaluatedKey"]
+        )
+        items.extend(response.get("Items", []))
+    return items
 
 
 def update_file_metadata(file_id: str, updates: dict[str, Any]) -> None:
@@ -52,6 +58,7 @@ def update_file_metadata(file_id: str, updates: dict[str, Any]) -> None:
 
     table.update_item(
         Key={"file_id": file_id},
+        ConditionExpression="attribute_exists(file_id) AND attribute_not_exists(deletion_pending)",
         UpdateExpression=update_expression,
         ExpressionAttributeNames=expression_attribute_names,
         ExpressionAttributeValues=expression_attribute_values,

@@ -1,6 +1,9 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from urllib.parse import quote
+
+from app.management import check_parent, folder_lock, router
 
 from app.services.s3 import (
     upload_file,
@@ -26,6 +29,7 @@ from uuid import uuid4
 app = FastAPI(
     title="CloudBox API", description="A cloud storage application", version="1.0.0"
 )
+app.include_router(router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -44,10 +48,11 @@ def root():
 
 
 @app.post("/files/upload")
-def upload_endpoint(file: UploadFile = File(...)):
+def upload_endpoint(file: UploadFile = File(...), parent_id: str | None = Form(None)):
     if not file.filename:
         raise HTTPException(status_code=400, detail="Filename is required")
 
+    check_parent(parent_id)
     # Generate a unique ID for the file
     file_id = str(uuid4())
 
@@ -65,6 +70,7 @@ def upload_endpoint(file: UploadFile = File(...)):
         "content_type": file.content_type or "application/octet-stream",
         "uploaded_at": datetime.now(timezone.utc).isoformat(),
         "owner_id": "local-user",
+        "parent_id": parent_id,
     }
 
     try:
@@ -72,14 +78,18 @@ def upload_endpoint(file: UploadFile = File(...)):
         upload_file(file.file, s3_key)
 
         try:
-            # Save metadata in DynamoDB
-            create_file_metadata(metadata)
+            # The destination may have been deleted during a long transfer.
+            with folder_lock:
+                check_parent(parent_id)
+                create_file_metadata(metadata)
 
         except Exception:
             # Roll back S3 upload if metadata creation fails
             delete_file(s3_key)
             raise
 
+    except HTTPException:
+        raise
     except Exception as error:
         raise HTTPException(status_code=500, detail="File upload failed") from error
 
@@ -88,6 +98,7 @@ def upload_endpoint(file: UploadFile = File(...)):
         "file_id": file_id,
         "filename": file.filename,
         "content_type": metadata["content_type"],
+        "parent_id": parent_id,
     }
 
 
@@ -133,6 +144,8 @@ def download_file_endpoint(file_id: str):
 
     if metadata is None:
         raise HTTPException(status_code=404, detail="File not found")
+    if metadata.get("is_folder"):
+        raise HTTPException(status_code=400, detail="Folders cannot be downloaded")
     if metadata.get("deletion_pending"):
         raise HTTPException(status_code=409, detail="File deletion is pending")
 
@@ -142,14 +155,16 @@ def download_file_endpoint(file_id: str):
     try:
         response = s3_client.get_object(Bucket=S3_BUCKET_NAME, Key=s3_key)
 
+        name = metadata["filename"]
+        disposition = (
+            f'attachment; filename="{name}"'
+            if name.isascii() and name.isprintable() and '"' not in name and "\\" not in name
+            else f"attachment; filename*=UTF-8''{quote(name, safe='')}"
+        )
         return StreamingResponse(
             response["Body"],
             media_type=metadata.get("content_type", "application/octet-stream"),
-            headers={
-                "Content-Disposition": (
-                    f'attachment; filename="{metadata["filename"]}"'
-                )
-            },
+            headers={"Content-Disposition": disposition},
         )
 
     except ClientError as error:
@@ -161,7 +176,16 @@ def download_file_endpoint(file_id: str):
 @app.delete("/files/{file_id}")
 def delete_file_endpoint(file_id: str):
     try:
-        metadata = mark_deletion_pending(file_id)
+        with folder_lock:
+            item = get_file_metadata(file_id)
+            if item and item.get("is_folder"):
+                if any(child.get("parent_id") == file_id for child in list_file_metadata()):
+                    raise HTTPException(409, "Move or delete the folder contents first.")
+                delete_file_metadata(file_id)
+                return {"message": "Folder deleted successfully", "file_id": file_id}
+            metadata = mark_deletion_pending(file_id)
+    except HTTPException:
+        raise
     except Exception as error:
         raise HTTPException(
             status_code=503, detail="Could not start file deletion"
