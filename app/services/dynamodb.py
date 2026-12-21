@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any
 
 import boto3
+from botocore.exceptions import ClientError
 from dotenv import load_dotenv
 
 
@@ -31,13 +32,13 @@ def create_file_metadata(metadata: dict[str, Any]) -> None:
 
 def get_file_metadata(file_id: str) -> dict[str, Any] | None:
     """Retrieve metadata for a specific file."""
-    response = table.get_item(Key={"file_id": file_id})
+    response = table.get_item(Key={"file_id": file_id}, ConsistentRead=True)
     return response.get("Item")
 
 
 def list_file_metadata() -> list[dict[str, Any]]:
     """Retrieve all file metadata."""
-    response = table.scan()
+    response = table.scan(ConsistentRead=True)
     return response.get("Items", [])
 
 
@@ -55,6 +56,23 @@ def update_file_metadata(file_id: str, updates: dict[str, Any]) -> None:
         ExpressionAttributeNames=expression_attribute_names,
         ExpressionAttributeValues=expression_attribute_values,
     )
+
+
+def mark_deletion_pending(file_id: str) -> dict[str, Any] | None:
+    """Mark a file before touching S3, without recreating an already deleted row."""
+    try:
+        response = table.update_item(
+            Key={"file_id": file_id},
+            ConditionExpression="attribute_exists(file_id)",
+            UpdateExpression="SET deletion_pending = :pending",
+            ExpressionAttributeValues={":pending": True},
+            ReturnValues="ALL_NEW",
+        )
+    except ClientError as error:
+        if error.response["Error"]["Code"] == "ConditionalCheckFailedException":
+            return None
+        raise
+    return response["Attributes"]
 
 
 def delete_file_metadata(file_id: str) -> None:

@@ -23,6 +23,7 @@ The [DynamoDB service](app/services/dynamodb.py) creates, reads, lists, updates,
 | `content_type` | String | MIME type | `application/pdf` |
 | `uploaded_at` | String | UTC upload time | `2026-12-09T18:00:00+00:00` |
 | `owner_id` | String | Demo user | `local-user` |
+| `deletion_pending` | Boolean | Present only during an unfinished deletion | `true` |
 
 The [startup script](localstack/init-aws.sh) creates a **Global Secondary Index** named `owner_id-index`. Its partition key is `owner_id` and its sort key is `uploaded_at`, so it can return one user's files in upload order. The current single-user dashboard lists files with a table scan and sorts recent files in React.
 
@@ -34,7 +35,7 @@ The [startup script](localstack/init-aws.sh) creates a **Global Secondary Index*
 | GET | `/files` | Returns file metadata and a count for the dashboard. |
 | GET | `/files/{file_id}` | Looks up one record by its DynamoDB partition key. |
 | GET | `/files/{file_id}/download` | Reads the S3 key from DynamoDB and streams the file with its original name. |
-| DELETE | `/files/{file_id}` | Deletes the S3 object, then removes its DynamoDB record. |
+| DELETE | `/files/{file_id}` | Marks the record as pending, deletes the S3 object, then removes the record. |
 
 ### What if the metadata write fails?
 
@@ -48,6 +49,10 @@ except Exception:
     delete_file(s3_key)
     raise
 ```
+
+### What if deletion stops halfway?
+
+FastAPI marks the DynamoDB record before deleting anything from S3. If the final metadata cleanup fails, it retries once. An unfinished deletion shows **Retry deletion** in place of download and preview. Retrying is safe even when the S3 object is already gone.
 
 ## Run locally on Windows
 
@@ -126,6 +131,7 @@ With LocalStack running, run the integration tests from the project root.
 - [x] UUID-based file identifiers and S3 object keys
 - [x] All five file API endpoints
 - [x] Upload rollback handling when metadata creation fails
+- [x] Recoverable deletion across S3 and DynamoDB
 - [x] Integration tests for S3, DynamoDB, and the file API
 
 ### Frontend
@@ -139,6 +145,7 @@ With LocalStack running, run the integration tests from the project root.
 - [x] File search
 - [x] Recent files view
 - [x] Single and multiple file uploads
+- [x] Upload progress with filename, percentage, and batch position
 - [x] Drag-and-drop uploads
 - [x] File downloads
 - [x] PDF preview

@@ -8,15 +8,31 @@ export async function listFiles(signal) {
   return data.files || []
 }
 
-export async function uploadFile(file) {
-  const body = new FormData()
-  body.append('file', file)
+export function uploadFile(file, onProgress) {
+  // XMLHttpRequest exposes browser upload progress for multipart requests.
+  return new Promise((resolve, reject) => {
+    const body = new FormData()
+    body.append('file', file)
 
-  const response = await fetch(`${API_URL}/files/upload`, { method: 'POST', body })
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}))
-    throw new Error(data.detail || 'Upload failed')
-  }
+    const request = new XMLHttpRequest()
+    request.open('POST', `${API_URL}/files/upload`)
+    request.responseType = 'json'
+    request.upload.onprogress = ({ lengthComputable, loaded, total }) => {
+      onProgress(lengthComputable && total > 0 ? Math.floor(loaded * 100 / total) : null)
+    }
+    // The API still needs to finish saving the file and metadata.
+    request.upload.onload = () => onProgress(100)
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) {
+        resolve()
+      } else {
+        reject(new Error(request.response?.detail || 'Upload failed'))
+      }
+    }
+    request.onerror = () => reject(new Error('Could not reach the server'))
+    request.onabort = () => reject(new Error('Upload canceled'))
+    request.send(body)
+  })
 }
 
 export async function deleteFile(fileId) {

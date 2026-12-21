@@ -16,7 +16,7 @@ function useTimedMessage(duration) {
 export default function useFiles() {
   const [files, setFiles] = useState([])
   const [loading, setLoading] = useState(true)
-  const [uploading, setUploading] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState(null)
   const [downloadingFileId, setDownloadingFileId] = useState(null)
   const [deletingFileId, setDeletingFileId] = useState(null)
   const [successMessage, setSuccessMessage] = useTimedMessage(4000)
@@ -51,9 +51,8 @@ export default function useFiles() {
 
   async function handleUploadFiles(fileList) {
     const selectedFiles = Array.from(fileList || [])
-    if (!selectedFiles.length || uploading) return
+    if (!selectedFiles.length || uploadProgress) return
 
-    setUploading(true)
     setError('')
     setSuccessMessage('')
 
@@ -62,9 +61,13 @@ export default function useFiles() {
       const failedFiles = []
 
       // Each file gets its own request so a failure doesn't stop the batch.
-      for (const file of selectedFiles) {
+      for (const [index, file] of selectedFiles.entries()) {
+        const reportProgress = (percent) => setUploadProgress({
+          filename: file.name, current: index + 1, total: selectedFiles.length, percent,
+        })
+        reportProgress(0)
         try {
-          await uploadFile(file)
+          await uploadFile(file, reportProgress)
           successfulFiles.push(file.name)
         } catch (err) {
           failedFiles.push(`${file.name}: ${err.message}`)
@@ -77,14 +80,14 @@ export default function useFiles() {
             ? `"${successfulFiles[0]}" uploaded successfully.`
             : `${successfulFiles.length} files uploaded successfully.`
         )
-        await refreshFiles()
+        refreshFiles()
       }
 
       if (failedFiles.length) {
         setError(`Some files could not be uploaded: ${failedFiles.join('; ')}`)
       }
     } finally {
-      setUploading(false)
+      setUploadProgress(null)
     }
   }
 
@@ -116,9 +119,15 @@ export default function useFiles() {
     setSuccessMessage('')
     try {
       await deleteFile(file.file_id)
+      setFiles((items) => items.filter((item) => item.file_id !== file.file_id))
       setSuccessMessage(`"${file.filename}" deleted successfully.`)
       await refreshFiles()
     } catch (err) {
+      // Avoid offering a stale download if the list refresh also fails.
+      setFiles((items) => items.map((item) =>
+        item.file_id === file.file_id ? { ...item, deletion_pending: true } : item
+      ))
+      await refreshFiles()
       setError(err.message || 'File deletion failed.')
     } finally {
       setDeletingFileId(null)
@@ -126,7 +135,7 @@ export default function useFiles() {
   }
 
   return {
-    files, loading, uploading, downloadingFileId, deletingFileId,
+    files, loading, uploadProgress, downloadingFileId, deletingFileId,
     successMessage, error, refreshFiles, handleUploadFiles,
     handleDownload, handlePreview, handleDelete,
   }

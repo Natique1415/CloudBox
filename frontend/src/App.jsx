@@ -8,6 +8,7 @@ import Sidebar from '@/components/dashboard/Sidebar'
 import Header from '@/components/dashboard/Header'
 import FileTable from '@/components/dashboard/FileTable'
 import FileDropZone from '@/components/dashboard/FileDropZone'
+import UploadProgress from '@/components/dashboard/UploadProgress'
 import useFiles from '@/hooks/useFiles'
 import useTheme from '@/hooks/useTheme'
 
@@ -17,7 +18,7 @@ function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const { isDarkMode, toggleTheme } = useTheme()
   const {
-    files, loading, uploading, downloadingFileId, deletingFileId,
+    files, loading, uploadProgress, downloadingFileId, deletingFileId,
     successMessage, error, refreshFiles, handleUploadFiles,
     handleDownload, handlePreview, handleDelete,
   } = useFiles()
@@ -98,10 +99,10 @@ function App() {
 
                 <Button
                   onClick={handleUploadClick}
-                  disabled={uploading}
+                  disabled={Boolean(uploadProgress)}
                 >
                   <Upload className="mr-2 h-4 w-4" />
-                  {uploading ? 'Uploading...' : 'Upload file'}
+                  {uploadProgress ? 'Uploading...' : 'Upload file'}
                 </Button>
 
                 <input
@@ -113,6 +114,8 @@ function App() {
                 />
               </div>
             </div>
+
+            {uploadProgress && <UploadProgress {...uploadProgress} />}
 
             {successMessage && (
               <div className="mb-4 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-900 dark:bg-green-950 dark:text-green-300">
@@ -128,7 +131,7 @@ function App() {
                   size="sm"
                   onClick={refreshFiles}
                 >
-                  Retry
+                  Refresh list
                 </Button>
               </div>
             )}

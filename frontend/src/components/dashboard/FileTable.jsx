@@ -164,6 +164,9 @@ function FileTable({
                                                 <span className="max-w-[220px] truncate">
                                                     {file.filename}
                                                 </span>
+                                                {file.deletion_pending && (
+                                                    <Badge variant="secondary">Deletion pending</Badge>
+                                                )}
                                             </div>
                                         </TableCell>
 
@@ -181,43 +184,54 @@ function FileTable({
                                             {formatDate(file.uploaded_at)}
                                         </TableCell>
 
-                                        <TableCell>
-                                            <div className="flex justify-end gap-1">
-                                                {isPdf && (
+                                        <TableCell className="text-right">
+                                            {file.deletion_pending ? (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    disabled={isBusy}
+                                                    onClick={() => onDelete(file)}
+                                                >
+                                                    {isBusy ? 'Deleting…' : 'Retry deletion'}
+                                                </Button>
+                                            ) : (
+                                                <div className="flex justify-end gap-1">
+                                                    {isPdf && (
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            title="Preview PDF"
+                                                            className="text-muted-foreground hover:bg-blue-100 hover:text-blue-600 dark:hover:bg-blue-950"
+                                                            disabled={isBusy}
+                                                            onClick={() => onPreview?.(file)}
+                                                        >
+                                                            <Eye className="h-4 w-4" />
+                                                        </Button>
+                                                    )}
+
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        title="Preview PDF"
+                                                        title="Download"
                                                         className="text-muted-foreground hover:bg-blue-100 hover:text-blue-600 dark:hover:bg-blue-950"
                                                         disabled={isBusy}
-                                                        onClick={() => onPreview?.(file)}
+                                                        onClick={() => onDownload?.(file)}
                                                     >
-                                                        <Eye className="h-4 w-4" />
+                                                        <Download className="h-4 w-4" />
                                                     </Button>
-                                                )}
 
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    title="Download"
-                                                    className="text-muted-foreground hover:bg-blue-100 hover:text-blue-600 dark:hover:bg-blue-950"
-                                                    disabled={isBusy}
-                                                    onClick={() => onDownload?.(file)}
-                                                >
-                                                    <Download className="h-4 w-4" />
-                                                </Button>
-
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    title="Delete"
-                                                    className="text-muted-foreground hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-950"
-                                                    disabled={isBusy}
-                                                    onClick={() => setFileToDelete(file)}
-                                                >
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
-                                            </div>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        title="Delete"
+                                                        className="text-muted-foreground hover:bg-red-100 hover:text-red-600 dark:hover:bg-red-950"
+                                                        disabled={isBusy}
+                                                        onClick={() => setFileToDelete(file)}
+                                                    >
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </Button>
+                                                </div>
+                                            )}
                                         </TableCell>
                                     </TableRow>
                                 )

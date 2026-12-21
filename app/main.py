@@ -12,6 +12,7 @@ from app.services.dynamodb import (
     create_file_metadata,
     list_file_metadata,
     get_file_metadata,
+    mark_deletion_pending,
     delete_file_metadata,
 )
 
@@ -132,6 +133,8 @@ def download_file_endpoint(file_id: str):
 
     if metadata is None:
         raise HTTPException(status_code=404, detail="File not found")
+    if metadata.get("deletion_pending"):
+        raise HTTPException(status_code=409, detail="File deletion is pending")
 
     # Resolve the UUID-based S3 object key
     s3_key = metadata["s3_key"]
@@ -157,24 +160,35 @@ def download_file_endpoint(file_id: str):
 
 @app.delete("/files/{file_id}")
 def delete_file_endpoint(file_id: str):
-    # Retrieve metadata from DynamoDB
-    metadata = get_file_metadata(file_id)
+    try:
+        metadata = mark_deletion_pending(file_id)
+    except Exception as error:
+        raise HTTPException(
+            status_code=503, detail="Could not start file deletion"
+        ) from error
 
     if metadata is None:
         raise HTTPException(status_code=404, detail="File not found")
 
-    # Resolve the S3 object key
-    s3_key = metadata["s3_key"]
-
     try:
-        # Delete actual file from S3
-        delete_file(s3_key)
-
-        # Delete corresponding metadata from DynamoDB
-        delete_file_metadata(file_id)
-
+        # Retrying this delete is safe even if S3 already removed the object.
+        delete_file(metadata["s3_key"])
     except Exception as error:
-        raise HTTPException(status_code=500, detail="Failed to delete file") from error
+        raise HTTPException(
+            status_code=503, detail="S3 deletion is pending. Retry from the file list."
+        ) from error
+
+    # Retry only the cleanup step once. A longer outage leaves a recoverable row.
+    for attempt in range(2):
+        try:
+            delete_file_metadata(file_id)
+            break
+        except Exception as error:
+            if attempt == 1:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Metadata cleanup is pending. Retry from the file list.",
+                ) from error
 
     return {
         "message": "File deleted successfully",
