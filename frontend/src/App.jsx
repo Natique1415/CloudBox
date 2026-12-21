@@ -15,6 +15,7 @@ import PreviewDialog from '@/components/dashboard/PreviewDialog'
 import { fileKind } from '@/lib/fileView'
 import useFiles from '@/hooks/useFiles'
 import useFileBrowser from '@/hooks/useFileBrowser'
+import useItemDrag from '@/hooks/useItemDrag'
 import useTheme from '@/hooks/useTheme'
 
 function App() {
@@ -23,13 +24,14 @@ function App() {
   const [preview, setPreview] = useState(null)
   const { isDarkMode, toggleTheme } = useTheme()
   const {
-    files, loading, uploadProgress, downloadingFileId, deletingFileId,
+    files, loading, uploadProgress, movingId, downloadingFileId, deletingFileId,
     successMessage, error, refreshFiles, handleUploadFiles,
-    handleDownload, handlePreview, handleDelete, handleSave,
+    handleDownload, handlePreview, handleDelete, handleSave, handleMove,
   } = useFiles()
 
   const browser = useFileBrowser(files)
   const { activeView, parentId, folders } = browser
+  const drag = useItemDrag(folders, handleMove)
   const uploadHere = (selected) => handleUploadFiles(selected, parentId)
 
   const handleUploadClick = () => {
@@ -42,6 +44,9 @@ function App() {
   }
 
   const viewTitle = activeView === 'recent' ? 'Recent files' : 'All files'
+  const viewDescription = activeView === 'recent'
+    ? 'Your most recently uploaded files.'
+    : 'Manage your uploaded files.'
 
   return (
     <TooltipProvider>
@@ -49,6 +54,7 @@ function App() {
         <Sidebar
           activeView={activeView}
           onNavigate={browser.navigate}
+          rootDropProps={drag.destinationProps(null)}
         />
 
         <div className="min-w-0 flex-1">
@@ -66,9 +72,7 @@ function App() {
                   {viewTitle}
                 </h1>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {activeView === 'recent'
-                    ? 'Your most recently uploaded files.'
-                    : 'Manage your uploaded files.'}
+                  {drag.dragging ? 'Drop on a folder to move this item.' : viewDescription}
                 </p>
               </div>
 
@@ -127,7 +131,7 @@ function App() {
               </div>
             )}
 
-            <FileToolbar {...browser.toolbar} loading={loading} />
+            <FileToolbar {...browser.toolbar} loading={loading} destinationProps={drag.destinationProps} />
 
             {loading ? (
               <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
@@ -137,6 +141,8 @@ function App() {
               <FileTable
                 files={browser.items}
                 layout={browser.layout}
+                drag={drag}
+                movingId={movingId}
                 emptyMessage={browser.emptyMessage}
                 onOpen={browser.openFolder}
                 onEdit={(action, item) => setEditor({ action, item })}

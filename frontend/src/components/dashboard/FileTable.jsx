@@ -72,7 +72,7 @@ function FileActions({ file, kind, busy, onPreview, onDownload, onDelete, onEdit
 
 export default function FileTable({
   files, emptyMessage, layout, onOpen, onPreview, onDownload, onDelete, onEdit,
-  downloadingFileId, deletingFileId,
+  downloadingFileId, deletingFileId, movingId, drag,
 }) {
   const [target, setTarget] = useState(null)
   const grid = layout === 'grid'
@@ -83,6 +83,8 @@ export default function FileTable({
   }
 
   const entries = files.map((file) => {
+    const busy = [downloadingFileId, deletingFileId, movingId].includes(file.file_id)
+    const dragProps = drag.itemProps(file, busy || Boolean(movingId))
     const kind = fileKind(file)
     const Icon = icons[kind]
     const type = formatType(file, kind)
@@ -94,16 +96,17 @@ export default function FileTable({
     ) : (
       <span className="truncate font-medium" title={file.filename}>{file.filename}</span>
     )
-    const pending = file.deletion_pending && <Badge variant="secondary">Deletion pending</Badge>
+    const pending = file.deletion_pending || movingId === file.file_id ? (
+      <Badge variant="secondary">{file.deletion_pending ? 'Deletion pending' : 'Moving…'}</Badge>
+    ) : null
     const actions = (
-      <FileActions file={file} kind={kind} confirm={setTarget}
-        busy={downloadingFileId === file.file_id || deletingFileId === file.file_id}
+      <FileActions file={file} kind={kind} confirm={setTarget} busy={busy}
         onPreview={onPreview} onDownload={onDownload} onDelete={onDelete} onEdit={onEdit} />
     )
 
     if (grid) {
       return (
-        <li key={file.file_id} className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 text-sm">
+        <li key={file.file_id} {...dragProps} className="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4 text-sm">
           <div className="flex items-center justify-between">
             <Icon className={'size-8 ' + colors[kind]} />
             {pending || <Badge variant="secondary">{type}</Badge>}
@@ -118,7 +121,7 @@ export default function FileTable({
     }
 
     return (
-      <TableRow key={file.file_id}>
+      <TableRow key={file.file_id} {...dragProps}>
         <TableCell>
           <div className="flex max-w-72 items-center gap-3">
             <Icon className={'size-5 shrink-0 ' + colors[kind]} />

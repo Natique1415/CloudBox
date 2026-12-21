@@ -1,8 +1,9 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
-# Initialize S3 bucket
+# Check both names before creating either resource.
 BUCKET="${S3_BUCKET_NAME:?S3_BUCKET_NAME is not set}"
+TABLE="${DYNAMODB_TABLE_NAME:?DYNAMODB_TABLE_NAME is not set}"
 
 echo "Checking S3 bucket: $BUCKET"
 
@@ -15,9 +16,7 @@ fi
 
 echo "S3 initialization completed."
 
-# Initialize DynamoDB table
-TABLE="${DYNAMODB_TABLE_NAME:?DYNAMODB_TABLE_NAME is not set}"
-
+# Only key attributes belong in the schema. Folder links are regular item attributes.
 echo "Checking DynamoDB table: $TABLE"
 
 if ! awslocal dynamodb describe-table --table-name "$TABLE" >/dev/null 2>&1; then
@@ -38,4 +37,5 @@ else
     echo "DynamoDB table already exists."
 fi
 
+awslocal dynamodb wait table-exists --table-name "$TABLE"
 echo "DynamoDB initialization completed."

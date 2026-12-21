@@ -9,13 +9,13 @@ const types = {
 const selectStyle = 'h-8 rounded-lg border bg-background px-2 text-sm'
 
 export default function FileToolbar({
-  path, onOpen, recent, count, loading, filter, onFilter, sort, onSort, layout, onLayout,
+  path, onOpen, destinationProps, recent, count, loading, filter, onFilter, sort, onSort, layout, onLayout,
 }) {
   return (
     <>
       {path.length > 0 && (
         <nav aria-label="Folder path" className="mb-4 flex flex-wrap items-center gap-1 text-sm">
-          <button className="text-blue-600 hover:underline dark:text-blue-400" onClick={() => onOpen(null)}>
+          <button {...destinationProps(null)} className="rounded px-1 py-0.5 text-blue-600 hover:underline dark:text-blue-400" onClick={() => onOpen(null)}>
             All files
           </button>
           {path.map((folder, index) => (
@@ -24,7 +24,7 @@ export default function FileToolbar({
               {index === path.length - 1 ? (
                 <span className="truncate font-medium" aria-current="page">{folder.filename}</span>
               ) : (
-                <button className="truncate text-blue-600 hover:underline dark:text-blue-400"
+                <button {...destinationProps(folder.file_id)} className="truncate rounded px-1 py-0.5 text-blue-600 hover:underline dark:text-blue-400"
                   onClick={() => onOpen(folder.file_id)}>{folder.filename}</button>
               )}
             </span>

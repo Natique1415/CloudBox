@@ -19,6 +19,7 @@ export default function useFiles() {
   const [uploadProgress, setUploadProgress] = useState(null)
   const [downloadingFileId, setDownloadingFileId] = useState(null)
   const [deletingFileId, setDeletingFileId] = useState(null)
+  const [movingId, setMovingId] = useState(null)
   const [successMessage, setSuccessMessage] = useTimedMessage(4000)
   const [error, setError] = useTimedMessage(6000)
 
@@ -101,6 +102,19 @@ export default function useFiles() {
     setSuccessMessage(`"${item.filename}" ${action} successfully.`)
   }
 
+  async function handleMove(fileId, parentId) {
+    setMovingId(fileId)
+    setError('')
+    setSuccessMessage('')
+    try {
+      await handleSave(fileId, { parent_id: parentId })
+    } catch (err) {
+      setError(err.message || 'Could not move this item.')
+    } finally {
+      setMovingId(null)
+    }
+  }
+
   async function handleDownload(file) {
     setDownloadingFileId(file.file_id)
     setError('')
@@ -145,8 +159,8 @@ export default function useFiles() {
   }
 
   return {
-    files, loading, uploadProgress, downloadingFileId, deletingFileId,
+    files, loading, uploadProgress, movingId, downloadingFileId, deletingFileId,
     successMessage, error, refreshFiles, handleUploadFiles,
-    handleDownload, handlePreview, handleDelete, handleSave,
+    handleDownload, handlePreview, handleDelete, handleSave, handleMove,
   }
 }

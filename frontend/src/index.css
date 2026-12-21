@@ -128,3 +128,16 @@
     @apply font-sans;
     }
 }
+
+@layer components {
+  :is(tr, li)[draggable="true"] {
+    @apply cursor-grab active:cursor-grabbing;
+  }
+  [data-dragging] {
+    @apply opacity-50;
+  }
+}
+
+[data-drop-target] {
+  @apply bg-blue-50 outline-2 -outline-offset-2 outline-blue-500 dark:bg-blue-950;
+}

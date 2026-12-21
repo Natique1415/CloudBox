@@ -107,7 +107,9 @@ docker compose exec localstack awslocal s3 ls s3://cloudbox-storage
 docker compose exec localstack awslocal dynamodb scan --table-name cloudbox-metadata
 ```
 
-Look for two records with the same filename and different keys. Create a folder, move one copy into it, rename it and rerun both commands. DynamoDB shows the new name and parent, while the S3 keys stay the same. You can also inspect the [file list](http://127.0.0.1:8000/files) or try the [API docs](http://127.0.0.1:8000/docs).
+Look for two records with the same filename and different keys. Create a folder and drag one copy onto it in list or grid view. Open the folder, rename the file and rerun both commands. DynamoDB shows the new name and parent, while the S3 keys stay the same.
+
+Drag the file onto a parent folder in the breadcrumb path or **All files** to move it back. The **Move** button also lets you choose any destination. Inspect the [file list](http://127.0.0.1:8000/files) or try the [API docs](http://127.0.0.1:8000/docs).
 
 To stop the demo, press **Ctrl+C** in the API and dashboard terminals, then run `docker compose down`. Uploaded files may disappear when LocalStack restarts.
 
@@ -160,7 +162,7 @@ For the backend suite, start LocalStack first.
 - [x] Upload progress with filename, percentage, and batch position
 - [x] Drag-and-drop uploads
 - [x] File downloads
-- [x] Nested folders, breadcrumbs, renaming and moving items
+- [x] Nested folders, breadcrumbs, renaming and drag-and-drop moves
 - [x] PDF, image and text previews
 - [x] Sort by name, date or size and filter by file type
 - [x] Grid and list views with a saved preference

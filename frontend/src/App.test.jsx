@@ -237,6 +237,99 @@ test('a blocked PDF popup explains how to enable previews', async () => {
 
 const folder = { file_id: 'class', filename: 'Class', is_folder: true, uploaded_at: pdf.uploaded_at }
 
+function startDrag(element) {
+  const data = new Map()
+  const dataTransfer = {
+    setData: (type, value) => data.set(type, value),
+    getData: (type) => data.get(type) ?? '',
+    get types() { return [...data.keys()] },
+  }
+  fireEvent.dragStart(element, { dataTransfer })
+  return { dataTransfer }
+}
+
+test.each(['list', 'grid'])('dragging a file onto a folder moves it in %s view', async (layout) => {
+  const user = userEvent.setup()
+  localStorage.setItem('cloudbox-layout', layout)
+  const requests = interceptUploads()
+  fetch.mockResolvedValueOnce(fileList(folder, notes))
+    .mockResolvedValueOnce(Response.json({ ...notes, parent_id: folder.file_id }))
+  render(<App />)
+  const file = await screen.findByText(notes.filename)
+  const destination = screen.getByRole('button', { name: 'Class' })
+  const drag = startDrag(file)
+  fireEvent.dragEnter(destination, drag)
+  fireEvent.dragOver(destination, drag)
+  expect(drag.dataTransfer.dropEffect).toBe('move')
+  expect(destination.closest('tr, li')).toHaveAttribute('data-drop-target')
+  expect(screen.queryByText('Drop files to upload')).not.toBeInTheDocument()
+  fireEvent.drop(destination, drag)
+  await waitFor(() => expect(file).not.toBeInTheDocument())
+  expect(requests).toHaveLength(0)
+  expect(fetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/files\/id-2$/), expect.objectContaining({
+    method: 'PATCH', body: JSON.stringify({ parent_id: folder.file_id }),
+  }))
+  await user.click(destination)
+  expect(screen.getByText(notes.filename)).toBeInTheDocument()
+})
+
+test('dropping on the root breadcrumb moves a nested file back to All files', async () => {
+  const user = userEvent.setup()
+  fetch.mockResolvedValueOnce(fileList(folder, { ...notes, parent_id: folder.file_id }))
+    .mockResolvedValueOnce(Response.json({ ...notes, parent_id: null }))
+  render(<App />)
+  await user.click(await screen.findByRole('button', { name: 'Class' }))
+  const root = within(screen.getByRole('navigation', { name: 'Folder path' }))
+    .getByRole('button', { name: 'All files' })
+  const drag = startDrag(screen.getByText(notes.filename))
+  fireEvent.dragOver(root, drag)
+  fireEvent.drop(root, drag)
+  await screen.findByText('This folder is empty.')
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ parent_id: null })
+  await user.click(root)
+  expect(screen.getByText(notes.filename)).toBeInTheDocument()
+})
+
+test('folders can move into siblings but a pending deletion cannot be dragged', async () => {
+  const lab = { ...folder, file_id: 'lab', filename: 'Lab' }
+  fetch.mockResolvedValueOnce(fileList(folder, lab, { ...pdf, deletion_pending: true }))
+    .mockResolvedValueOnce(Response.json({ ...lab, parent_id: folder.file_id }))
+  render(<App />)
+  const file = await screen.findByRole('row', { name: /Report.pdf/ })
+  expect(file.draggable).toBe(false)
+  const source = screen.getByRole('row', { name: /Lab/ })
+  const destination = screen.getByRole('row', { name: /Class/ })
+  const drag = startDrag(source)
+  fireEvent.dragOver(destination, drag)
+  fireEvent.drop(destination, drag)
+  await waitFor(() => expect(source).not.toBeInTheDocument())
+  expect(fetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/files\/lab$/), expect.objectContaining({
+    method: 'PATCH', body: JSON.stringify({ parent_id: 'class' }),
+  }))
+})
+
+test('cancel and self-drop make no requests, and a failed move leaves the item in place', async () => {
+  fetch.mockResolvedValueOnce(fileList(folder, notes))
+    .mockResolvedValueOnce(Response.json({ detail: 'Folder unavailable' }, { status: 409 }))
+  render(<App />)
+  const destination = await screen.findByRole('button', { name: 'Class' })
+  const self = startDrag(destination)
+  fireEvent.drop(destination, self)
+  fireEvent.dragEnd(destination, self)
+  const file = screen.getByText(notes.filename)
+  const cancel = startDrag(file)
+  fireEvent.dragOver(destination, cancel)
+  fireEvent.dragEnd(file, cancel)
+  expect(destination.closest('tr')).not.toHaveAttribute('data-drop-target')
+  expect(fetch).toHaveBeenCalledTimes(1)
+  const drag = startDrag(file)
+  fireEvent.dragOver(destination, drag)
+  fireEvent.drop(destination, drag)
+  await screen.findByText('Folder unavailable')
+  expect(file).toBeInTheDocument()
+  expect(file.closest('tr')).toHaveAttribute('draggable', 'true')
+})
+
 test('creates a subfolder, uploads into it and navigates back with breadcrumbs', async () => {
   const user = userEvent.setup()
   const requests = interceptUploads()
