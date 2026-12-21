@@ -107,7 +107,13 @@ To stop the demo, press **Ctrl+C** in the API and dashboard terminals, then run 
 
 ## Run tests
 
-With LocalStack running, run the integration tests from the project root.
+Run either command from the project root. The frontend tests use simulated API responses and need no running services.
+
+```powershell
+npm test --prefix frontend
+```
+
+For the backend suite, start LocalStack first.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
@@ -153,5 +159,6 @@ With LocalStack running, run the integration tests from the project root.
 - [x] Success and error notifications
 - [x] Light and dark mode with persistent preferences
 - [x] Separate hooks for file operations and theme preferences
+- [x] Dashboard tests with Vitest and React Testing Library
 
 Authentication is deferred for this single-user demo.
