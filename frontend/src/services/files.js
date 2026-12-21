@@ -1,0 +1,68 @@
+const API_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000'
+
+export async function listFiles(signal) {
+  const response = await fetch(`${API_URL}/files`, { signal })
+  if (!response.ok) throw new Error('Failed to fetch files')
+
+  const data = await response.json()
+  return data.files || []
+}
+
+export async function uploadFile(file) {
+  const body = new FormData()
+  body.append('file', file)
+
+  const response = await fetch(`${API_URL}/files/upload`, { method: 'POST', body })
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(data.detail || 'Upload failed')
+  }
+}
+
+export async function deleteFile(fileId) {
+  const response = await fetch(`${API_URL}/files/${fileId}`, { method: 'DELETE' })
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(data.detail || 'Failed to delete file')
+  }
+}
+
+async function fetchFileBlob(fileId, errorMessage) {
+  const response = await fetch(`${API_URL}/files/${fileId}/download`)
+  if (!response.ok) throw new Error(errorMessage)
+  return response.blob()
+}
+
+export async function downloadFile(file) {
+  const blob = await fetchFileBlob(file.file_id, 'Failed to download file')
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = file.filename
+
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
+export async function previewPdf(file) {
+  // Open the tab during the click so the browser allows the popup.
+  const tab = window.open('', '_blank')
+  if (!tab) throw new Error('Please allow pop-ups to preview PDF files.')
+
+  try {
+    tab.document.title = `Loading ${file.filename}...`
+    tab.document.body.innerHTML =
+      '<p style="font-family: sans-serif; padding: 24px;">Loading PDF...</p>'
+
+    const blob = await fetchFileBlob(file.file_id, 'Failed to load PDF')
+    const pdf = new Blob([blob], { type: 'application/pdf' })
+    const url = URL.createObjectURL(pdf)
+    tab.location.href = url
+    setTimeout(() => URL.revokeObjectURL(url), 60000)
+  } catch (error) {
+    if (!tab.closed) tab.close()
+    throw error
+  }
+}

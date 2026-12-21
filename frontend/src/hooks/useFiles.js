@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useState } from 'react'
+import { deleteFile, downloadFile, listFiles, previewPdf, uploadFile } from '@/services/files'
+
+function useTimedMessage(duration) {
+  const [message, setMessage] = useState('')
+
+  useEffect(() => {
+    if (!message) return
+    const timer = setTimeout(() => setMessage(''), duration)
+    return () => clearTimeout(timer)
+  }, [message, duration])
+
+  return [message, setMessage]
+}
+
+export default function useFiles() {
+  const [files, setFiles] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [uploading, setUploading] = useState(false)
+  const [downloadingFileId, setDownloadingFileId] = useState(null)
+  const [deletingFileId, setDeletingFileId] = useState(null)
+  const [successMessage, setSuccessMessage] = useTimedMessage(4000)
+  const [error, setError] = useTimedMessage(6000)
+
+  const loadFiles = useCallback((signal) => {
+    return listFiles(signal)
+      .then((data) => {
+        if (!signal?.aborted) setFiles(data)
+      })
+      .catch((err) => {
+        if (!signal?.aborted) {
+          setError(err.message || 'Something went wrong while fetching files.')
+        }
+      })
+      .finally(() => {
+        if (!signal?.aborted) setLoading(false)
+      })
+  }, [setError])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    loadFiles(controller.signal)
+    return () => controller.abort()
+  }, [loadFiles])
+
+  function refreshFiles() {
+    setLoading(true)
+    setError('')
+    return loadFiles()
+  }
+
+  async function handleUploadFiles(fileList) {
+    const selectedFiles = Array.from(fileList || [])
+    if (!selectedFiles.length || uploading) return
+
+    setUploading(true)
+    setError('')
+    setSuccessMessage('')
+
+    try {
+      const successfulFiles = []
+      const failedFiles = []
+
+      // Each file gets its own request so a failure doesn't stop the batch.
+      for (const file of selectedFiles) {
+        try {
+          await uploadFile(file)
+          successfulFiles.push(file.name)
+        } catch (err) {
+          failedFiles.push(`${file.name}: ${err.message}`)
+        }
+      }
+
+      if (successfulFiles.length) {
+        setSuccessMessage(
+          successfulFiles.length === 1
+            ? `"${successfulFiles[0]}" uploaded successfully.`
+            : `${successfulFiles.length} files uploaded successfully.`
+        )
+        await refreshFiles()
+      }
+
+      if (failedFiles.length) {
+        setError(`Some files could not be uploaded: ${failedFiles.join('; ')}`)
+      }
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  async function handleDownload(file) {
+    setDownloadingFileId(file.file_id)
+    setError('')
+    setSuccessMessage('')
+    try {
+      await downloadFile(file)
+    } catch (err) {
+      setError(err.message || 'File download failed.')
+    } finally {
+      setDownloadingFileId(null)
+    }
+  }
+
+  async function handlePreview(file) {
+    setError('')
+    try {
+      await previewPdf(file)
+    } catch (err) {
+      setError(err.message || 'Unable to preview this PDF.')
+    }
+  }
+
+  async function handleDelete(file) {
+    setDeletingFileId(file.file_id)
+    setError('')
+    setSuccessMessage('')
+    try {
+      await deleteFile(file.file_id)
+      setSuccessMessage(`"${file.filename}" deleted successfully.`)
+      await refreshFiles()
+    } catch (err) {
+      setError(err.message || 'File deletion failed.')
+    } finally {
+      setDeletingFileId(null)
+    }
+  }
+
+  return {
+    files, loading, uploading, downloadingFileId, deletingFileId,
+    successMessage, error, refreshFiles, handleUploadFiles,
+    handleDownload, handlePreview, handleDelete,
+  }
+}
