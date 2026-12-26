@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="400" viewBox="0 0 1120 400" role="img" aria-labelledby="title desc">
+  <title id="title">CloudBox storage architecture</title>
+  <desc id="desc">The React dashboard calls FastAPI over HTTP. FastAPI uses boto3 to store bytes in S3 and metadata in DynamoDB. Docker Compose runs both emulated services in LocalStack.</desc>
+  <defs>
+    <style>
+      text { font-family: 'Segoe UI', Arial, sans-serif; fill: #132544 }
+      .heading { font-size: 23px; font-weight: 700 }
+      .label { font-size: 16px; font-weight: 600; fill: #395271 }
+      .detail { font-size: 17px; fill: #415878 }
+      .card { fill: white; stroke: #cbd9ec; stroke-width: 1.5 }
+      .wire { fill: none; stroke: #3569d8; stroke-width: 2.5; marker-start: url(#arrow); marker-end: url(#arrow) }
+    </style>
+    <marker id="arrow" orient="auto-start-reverse" refX="5" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse">
+      <path d="M0 0 10 5 0 10Z" fill="#3569d8"/>
+    </marker>
+  </defs>
+  <rect width="1120" height="400" rx="18" fill="#f7faff"/>
+  <rect x="714" y="22" width="382" height="356" rx="20" fill="#e9f1ff" stroke="#b8cef4" stroke-dasharray="6 5"/>
+  <text x="738" y="59" class="heading">LocalStack</text>
+  <text x="1070" y="58" class="label" text-anchor="end">Docker Compose</text>
+  <rect class="card" x="26" y="122" width="246" height="166" rx="16"/>
+  <rect class="card" x="380" y="122" width="222" height="166" rx="16"/>
+  <rect class="card" x="736" y="82" width="338" height="125" rx="14"/>
+  <rect class="card" x="736" y="227" width="338" height="125" rx="14"/>
+  <g stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <g stroke="#2563eb" transform="translate(51 147)">
+      <rect width="38" height="30" rx="5" fill="#eaf2ff"/>
+      <path d="M0 9H38M11 9V30M17 16H31M17 23H26"/>
+    </g>
+    <g stroke="#087e80" transform="translate(405 147)">
+      <rect width="38" height="13" rx="4" fill="#dcf8f5"/>
+      <rect y="18" width="38" height="13" rx="4" fill="#dcf8f5"/>
+      <path d="M7 6.5H10M7 24.5H10"/>
+    </g>
+    <g stroke="#138151" transform="translate(758 125)">
+      <path d="M1 6L6 35Q19 42 32 35L37 6" fill="#e1f8eb"/>
+      <ellipse cx="19" cy="6" rx="18" ry="6" fill="#e1f8eb"/>
+      <path d="M4 18Q19 26 34 18"/>
+    </g>
+    <g stroke="#6945c2" transform="translate(758 269)">
+      <path d="M1 6V32C1 41 37 41 37 32V6" fill="#f1eaff"/>
+      <ellipse cx="19" cy="6" rx="18" ry="6" fill="#f1eaff"/>
+      <path d="M1 15C1 24 37 24 37 15M1 24C1 33 37 33 37 24"/>
+    </g>
+  </g>
+  <text class="heading" x="50" y="218">React dashboard</text>
+  <text class="detail" x="50" y="251">Browse and edit files</text>
+  <text class="heading" x="404" y="218">FastAPI</text>
+  <text class="detail" x="404" y="251">Handle file requests</text>
+  <text class="heading" x="818" y="124">Amazon S3</text>
+  <text class="detail" x="818" y="154">File contents</text>
+  <text class="detail" x="818" y="178">Object key = file UUID</text>
+  <text class="heading" x="818" y="269">DynamoDB</text>
+  <text class="detail" x="818" y="299">Names, sizes, S3 keys</text>
+  <text class="detail" x="818" y="323">and folder relationships</text>
+  <path class="wire" d="M282 205H370"/>
+  <text class="label" text-anchor="middle" x="326" y="187">HTTP</text>
+  <path class="wire" d="M612 176H649Q661 176 661 164V156Q661 144 673 144H726"/>
+  <path class="wire" d="M612 244H649Q661 244 661 256V277Q661 289 673 289H726"/>
+  <text class="label" text-anchor="middle" x="666" y="216">boto3</text>
+</svg>

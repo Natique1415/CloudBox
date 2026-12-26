@@ -5,9 +5,19 @@ CloudBox is a single-user cloud storage demo. A React dashboard talks to a FastA
 > [!IMPORTANT]
 > CloudBox has no authentication. Anyone who can reach the API can upload, download, and delete files. Keep the demo on localhost and use sample files.
 
+## Dashboard demo
+
+![Two files upload to CloudBox. A photo is dragged into a new folder, previewed, and renamed before the dashboard switches to grid view and dark mode.](docs/demo.gif)
+
+[Download the 27-second MP4](docs/demo.mp4) · [Browse all six screenshots](docs/gallery.md)
+
 ## How CloudBox stores a file
 
+![React calls FastAPI over HTTP. FastAPI uses boto3 to access S3 and DynamoDB in LocalStack.](docs/architecture.svg)
+
 Upload `report.pdf` twice and both copies survive. FastAPI generates a new UUID for each upload, uses it as the S3 object key, and saves the original filename in DynamoDB. The dashboard can then list files without downloading their contents.
+
+In the demo, moving and renaming the photo changes only its `parent_id` and `filename` in DynamoDB. Its S3 key stays the same. To preview it, FastAPI looks up that key and streams the original bytes from S3.
 
 ### Amazon S3 · `cloudbox-storage`
 
