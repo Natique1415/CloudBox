@@ -2,6 +2,9 @@
 
 CloudBox is a single-user cloud storage demo. A React dashboard talks to a FastAPI backend that uses boto3 to store files in **Amazon S3** and metadata in **DynamoDB**. LocalStack runs both services locally.
 
+> [!IMPORTANT]
+> CloudBox has no authentication. Anyone who can reach the API can upload, download, and delete files. Keep the demo on localhost and use sample files.
+
 ## How CloudBox stores a file
 
 Upload `report.pdf` twice and both copies survive. FastAPI generates a new UUID for each upload, uses it as the S3 object key, and saves the original filename in DynamoDB. The dashboard can then list files without downloading their contents.
@@ -171,5 +174,3 @@ For the backend suite, start LocalStack first.
 - [x] Light and dark mode with persistent preferences
 - [x] Separate hooks for file operations and theme preferences
 - [x] Dashboard tests with Vitest and React Testing Library
-
-Authentication is deferred for this single-user demo.

@@ -16,6 +16,9 @@ __pycache__/
 # LocalStack
 localstack-data/
 
+# Personal setup notes
+/cheat-sheet.txt
+
 # Node.js
 node_modules/
 frontend/node_modules/
