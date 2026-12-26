@@ -118,17 +118,30 @@ To stop the demo, press **Ctrl+C** in the API and dashboard terminals, then run 
 
 ## Run tests
 
-Run either command from the project root. The frontend tests use simulated API responses and need no running services.
+The [CI workflow](.github/workflows/ci.yml) checks pushes and pull requests with Node.js 24 and Python 3.13. To run the same checks locally, install dependencies as shown in step 1 and run the commands below from the project root. Tests need no personal `.env`, LocalStack token, or running CloudBox application.
+
+### Frontend
+
+Vitest uses simulated API responses. Run lint, tests, and a production build.
 
 ```powershell
+npm run lint --prefix frontend
 npm test --prefix frontend
+npm run build --prefix frontend
 ```
 
-For the backend suite, start LocalStack first.
+### Backend
+
+Start Docker and use the separate [test stack](compose.test.yaml). It runs LocalStack 4.12.0 on `127.0.0.1:14566` and creates a disposable bucket and table using the same initialization script as the demo. Pytest loads [test settings](tests/localstack.env) before importing CloudBox. The dashboard's storage on port 4566 stays separate.
 
 ```powershell
+.\.venv\Scripts\python.exe -m pip check
+docker compose -f compose.test.yaml up -d --wait --wait-timeout 120
 .\.venv\Scripts\python.exe -m pytest -q
+docker compose -f compose.test.yaml down -v
 ```
+
+If startup fails, check `docker compose -f compose.test.yaml logs localstack` before running the cleanup command.
 
 ## Development Progress
 

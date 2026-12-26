@@ -60,6 +60,35 @@ def test_upload_file(uploaded_file: dict, file_content: bytes) -> None:
     assert uploaded_file["file_id"] is not None
 
 
+@pytest.fixture
+def folder_id(client: TestClient):
+    folder = client.post("/folders", json={"name": f"pytest-{uuid4()}"})
+    assert folder.status_code == 201
+    file_id = folder.json()["file_id"]
+    yield file_id
+    assert client.delete(f"/files/{file_id}").status_code == 200
+
+
+def test_duplicate_names_survive_move_and_rename(
+    client: TestClient, uploaded_file: dict, file_content: bytes, folder_id: str
+) -> None:
+    original = f"/files/{uploaded_file['file_id']}"
+    duplicate = upload_test_file(client, uploaded_file["filename"], b"second copy")
+    path = f"/files/{duplicate['file_id']}"
+    try:
+        assert path != original
+        changes = {"parent_id": folder_id, "filename": "renamed.txt"}
+        assert client.patch(path, json=changes).status_code == 200
+        saved = client.get(path).json()
+        assert saved["parent_id"] == folder_id
+        assert saved["filename"] == "renamed.txt"
+        assert saved["s3_key"] == duplicate["file_id"]
+        assert client.get(f"{path}/download").content == b"second copy"
+        assert client.get(f"{original}/download").content == file_content
+    finally:
+        client.delete(path)
+
+
 def test_list_files(
     client: TestClient,
     uploaded_file: dict,

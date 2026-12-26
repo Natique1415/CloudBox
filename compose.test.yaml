@@ -1,0 +1,17 @@
+name: cloudbox-tests
+
+services:
+  localstack:
+    image: localstack/localstack:4.12.0@sha256:0df3a97da57de03a588c05d9b8f390f15c7033fc7c4512f94619d344bc3cd317
+    ports:
+      - "127.0.0.1:14566:4566"
+    env_file: tests/localstack.env
+    environment:
+      SERVICES: s3,dynamodb
+    volumes:
+      - "./localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh:ro"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:4566/_localstack/init/ready | grep -q SUCCESS"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
