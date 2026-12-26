@@ -1,5 +1,7 @@
 # CloudBox
 
+[![CI](https://github.com/Natique1415/CloudBox/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Natique1415/CloudBox/actions/workflows/ci.yml)
+
 A single-user file manager built with **React** and **FastAPI**. Upload a photo, drag it into a nested folder, and rename it without copying the file in S3. LocalStack runs Amazon S3 and DynamoDB on your machine.
 
 [Quick start](#quick-start) · [Screenshots](docs/gallery.md) · [Architecture](docs/architecture.md) · [API](docs/api.md) · [Tests](docs/development.md#run-tests) · [MIT license](LICENSE)
@@ -23,6 +25,13 @@ Use **Python 3.13**, **Node.js 24** with npm, and a running Docker engine with D
 > CloudBox has no authentication. Anyone who can reach the API can read, change and delete files. Keep it on localhost and use sample data.
 
 ### 1. Install dependencies
+
+Clone the repository if you don't already have a local copy.
+
+```sh
+git clone https://github.com/Natique1415/CloudBox.git
+cd CloudBox
+```
 
 **Windows PowerShell**
 
